@@ -1,16 +1,16 @@
 package com.framework.routing;
 
 import com.framework.http.Response;
-import java.io.File;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.Paths;
+import java.io.IOException;
 import java.util.HashMap;
 import java.util.Map;
 
 public class StaticFileHandler {
 
     private final String publicDir;
+    private static final String DEFAULT_MIME_TYPE = "application/octet-stream";
 
     public StaticFileHandler(String publicDir) {
         this.publicDir = publicDir;
@@ -23,7 +23,7 @@ public class StaticFileHandler {
     public Response serve(String requestPath) {
         try {
             // 1. Normalize and resolve target path
-            Path baseDir = Paths.get(publicDir).toAbsolutePath().normalize();
+            Path baseDir = Path.of(publicDir).toAbsolutePath().normalize();
             String relativePath = requestPath.startsWith("/")
                 ? requestPath.substring(1)
                 : requestPath;
@@ -35,16 +35,14 @@ public class StaticFileHandler {
                 return Response.error(403, "Access Denied");
             }
 
-            File file = targetPath.toFile();
-
-            // 3. Check if file exists and is a readable file (not a folder)
-            if (!file.exists() || file.isDirectory()) {
+            // 3. Check if file exists and is a readable file (e.g., not a folder)
+            if (!Files.isRegularFile(targetPath)) {
                 return null; // File not found; let RouteRegistry issue a 404
             }
 
             // 4. Read bytes and construct Response
             byte[] fileBytes = Files.readAllBytes(targetPath);
-            String mimeType = getMimeType(file.getName());
+            String mimeType = getMimeType(targetPath);
 
             Map<String, String> headers = new HashMap<>();
             headers.put("Content-Type", mimeType);
@@ -59,18 +57,19 @@ public class StaticFileHandler {
     /**
      * Determines the correct Content-Type header based on file extension.
      */
-    private String getMimeType(String filename) {
-        String lower = filename.toLowerCase();
-        if (lower.endsWith(".css")) return "text/css";
-        if (lower.endsWith(".js")) return "text/javascript";
-        if (lower.endsWith(".html")) return "text/html; charset=UTF-8";
-        if (lower.endsWith(".png")) return "image/png";
-        if (lower.endsWith(".jpg") || lower.endsWith(".jpeg")) return "image/jpeg";
-        if (lower.endsWith(".gif")) return "image/gif";
-        if (lower.endsWith(".svg")) return "image/svg+xml";
-        if (lower.endsWith(".ico")) return "image/x-icon";
-        if (lower.endsWith(".json")) return "application/json";
-        if (lower.endsWith(".woff2")) return "font/woff2";
-        return "application/octet-stream";
+    private String getMimeType(Path filePath) {
+        if (filePath == null) {
+            throw new NullPointerException("filePath cannot be null");
+        }
+
+        try {
+            String mimeType = Files.probeContentType(filePath);
+            if (mimeType == null) {
+                return DEFAULT_MIME_TYPE;
+            }
+            return mimeType;
+        } catch (IOException _) {
+            return DEFAULT_MIME_TYPE;
+        }
     }
 }
