@@ -4,6 +4,6 @@ import java.nio.file.Path;
 import java.io.IOException;
 
 public final class Transpiler {
-    Transpiler() {
+    public static void main(String[] args) {
     }
 }

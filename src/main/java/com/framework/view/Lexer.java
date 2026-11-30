@@ -9,9 +9,9 @@ import java.nio.file.attribute.BasicFileAttributes;
 import java.util.List;
 import java.util.ArrayList;
 
-final class Lexer {
-    private final String sourceCode;
-    private final int codeLength;
+abstract class Lexer {
+    protected final String sourceCode;
+    protected final int codeLength;
     private static final BinaryUnit MAX_FILE_SIZE_UNIT = BinaryUnit.MiB; // get unit size as enum
     private static final int MAX_FILE_SIZE_AMOUNT = 16; // get amount of above size
     private static final long MAX_FILE_SIZE_BYTES = MAX_FILE_SIZE_AMOUNT * MAX_FILE_SIZE_UNIT.bytes; // get total size
@@ -26,6 +26,7 @@ final class Lexer {
         if (filename.isBlank()) {
             throw new IllegalArgumentException("Filename cannot be blank");
         }
+        // make this compatible with any subclass to turn Lexer into an abstract class
         return Lexer.fromFile(Path.of(filename));
     }
 
@@ -43,6 +44,9 @@ final class Lexer {
             throw new IOException("File " + absPath + " exceeds maximum size limit of " + MAX_FILE_SIZE_AMOUNT + " " + MAX_FILE_SIZE_UNIT.label);
         }
 
+        // make this compatible with any subclass to turn Lexer into an abstract class
         return new Lexer(Files.readString(absPath));
     }
+
+    abstract LexList lex();
 }
