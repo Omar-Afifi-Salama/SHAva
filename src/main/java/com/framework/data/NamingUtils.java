@@ -1,17 +1,35 @@
 package com.framework.data;
 
-public final class NamingUtils {
+import java.util.regex.Pattern;
 
-    private NamingUtils() {}
+public class NamingUtils {
 
-    public static String toSnakeCase(String camelCase) {
-        // Turns "createdAt" -> "created_at", "userID" -> "user_id"
-        return camelCase.replaceAll("([a-z])([A-Z]+)", "$1_$2").toLowerCase();
+    private static final Pattern SAFE_IDENTIFIER = Pattern.compile("^[a-zA-Z_][a-zA-Z0-9_]*$");
+
+    public static String toSnakeCase(String input) {
+        if (input == null) return null;
+
+        StringBuilder sb = new StringBuilder(input.length() * 2);
+
+        for (int i = 0; i < input.length(); i++) {
+            char current = input.charAt(i);
+
+            boolean isNewWord =
+                i > 0 &&
+                Character.isLowerCase(input.charAt(i - 1)) &&
+                Character.isUpperCase(current);
+
+            if (isNewWord) {
+                sb.append('_');
+            }
+
+            sb.append(Character.toLowerCase(current));
+        }
+
+        return sb.toString();
     }
 
-    // Column/table names get concatenated into SQL, so they must be plain
-    // identifiers to prevent SQL injection
-    public static boolean isSafeIdentifier(String identifier) {
-        return identifier.matches("^[a-zA-Z_][a-zA-Z0-9_]*$");
+    public static boolean isSafeIdentifier(String input) {
+        return input != null && SAFE_IDENTIFIER.matcher(input).matches();
     }
 }
