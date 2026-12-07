@@ -190,4 +190,8 @@ public class Database {
 
         return queryOne(sql, type, id);
     }
+
+    public <T> Query<T> from(Class<T> type) {
+        return new Query<>(this, type);
+    }
 }
