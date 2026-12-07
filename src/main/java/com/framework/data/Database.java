@@ -86,4 +86,108 @@ public class Database {
             stmt.setObject(i + 1, params[i]);
         }
     }
+
+    // --- ORM ---
+    public <T> T save(T entity) {
+        EntityMeta meta = EntityMeta.of(entity.getClass());
+        Object idValue = meta.getIdValue(entity);
+        boolean isNew = idValue == null || (idValue instanceof Number n && n.longValue() == 0L);
+
+        if (isNew) {
+            insert(entity, meta);
+        } else {
+            update(entity, meta, idValue);
+        }
+
+        return entity;
+    }
+
+    private void insert(Object entity, EntityMeta meta) {
+        List<EntityMeta.ColumnField> fields = meta.regularFields();
+        StringBuilder cols = new StringBuilder();
+        StringBuilder placeholders = new StringBuilder();
+        List<Object> params = new ArrayList<>();
+
+        for (int i = 0; i < fields.size(); i++) {
+            EntityMeta.ColumnField col = fields.get(i);
+
+            if (i > 0) {
+                cols.append(", ");
+                placeholders.append(", ");
+            }
+
+            cols.append(col.columnName());
+            placeholders.append("?");
+            params.add(meta.getFieldValue(col, entity));
+        }
+
+        String sql = "INSERT INTO %s (%s) VALUES (%s)".formatted(
+            meta.tableName(),
+            cols,
+            placeholders
+        );
+
+        if (meta.isAutoIncrement()) {
+            long generatedId = insertAndReturnId(sql, params.toArray());
+            Class<?> idType = meta.idField().field().getType();
+
+            if (idType == int.class || idType == Integer.class) {
+                meta.setIdValue(entity, (int) generatedId);
+            } else {
+                meta.setIdValue(entity, generatedId);
+            }
+        } else {
+            execute(sql, params.toArray());
+        }
+    }
+
+    private void update(Object entity, EntityMeta meta, Object idValue) {
+        List<EntityMeta.ColumnField> fields = meta.regularFields();
+        StringBuilder setClause = new StringBuilder();
+        List<Object> params = new ArrayList<>();
+
+        for (int i = 0; i < fields.size(); i++) {
+            EntityMeta.ColumnField col = fields.get(i);
+            if (i > 0) setClause.append(", ");
+            setClause.append(col.columnName()).append(" = ?");
+            params.add(meta.getFieldValue(col, entity));
+        }
+
+        params.add(idValue); // WHERE id = ?
+
+        String sql = "UPDATE %s SET %s WHERE %s = ?".formatted(
+            meta.tableName(),
+            setClause,
+            meta.idField().columnName()
+        );
+
+        execute(sql, params.toArray());
+    }
+
+    public boolean delete(Object entity) {
+        EntityMeta meta = EntityMeta.of(entity.getClass());
+        Object idValue = meta.getIdValue(entity);
+
+        if (idValue == null) {
+            throw new DatabaseException("Cannot delete entity with null @Id", null);
+        }
+
+        String sql = "DELETE FROM %s WHERE %s = ?".formatted(
+            meta.tableName(),
+            meta.idField().columnName()
+        );
+
+        return execute(sql, idValue) > 0;
+    }
+
+    public <T> Optional<T> findById(Class<T> type, Object id) {
+        EntityMeta meta = EntityMeta.of(type);
+
+        String sql = "SELECT * FROM %s WHERE %s = ?".formatted(
+            meta.tableName(),
+            meta.idField().columnName()
+        );
+
+        return queryOne(sql, type, id);
+    }
 }
