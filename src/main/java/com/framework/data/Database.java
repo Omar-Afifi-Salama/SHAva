@@ -4,6 +4,7 @@ import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.sql.Statement;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -32,7 +33,7 @@ public class Database {
     public long insertAndReturnId(String sql, Object... params) {
         try (
             Connection conn = dataSource.getConnection();
-            PreparedStatement stmt = conn.prepareStatement(sql)
+            PreparedStatement stmt = conn.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS)
         ) {
             bindParams(stmt, params);
             stmt.executeUpdate();
@@ -67,9 +68,17 @@ public class Database {
         }
     }
 
+    public <T> List<T> query(String sql, Class<T> type, Object... params) {
+        return query(sql, AutoMapper.of(type), params);
+    }
+
     public <T> Optional<T> queryOne(String sql, RowMapper<T> mapper, Object... params) {
         List<T> results = query(sql, mapper, params);
         return results.isEmpty() ? Optional.empty() : Optional.of(results.get(0));
+    }
+
+    public <T> Optional<T> queryOne(String sql, Class<T> type, Object... params) {
+        return queryOne(sql, AutoMapper.of(type), params);
     }
 
     private void bindParams(PreparedStatement stmt, Object... params) throws SQLException {

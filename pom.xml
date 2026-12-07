@@ -43,13 +43,6 @@
             <version>5.10.2</version>
             <scope>test</scope>
         </dependency>
-
-        <!-- Runs JUnit 5 tests during `mvn test` -->
-        <plugin>
-            <groupId>org.apache.maven.plugins</groupId>
-            <artifactId>maven-surefire-plugin</artifactId>
-            <version>3.2.5</version>
-        </plugin>
     </dependencies>
 
     <build>
@@ -68,6 +61,13 @@
                 <configuration>
                     <mainClass>${main.class}</mainClass>
                 </configuration>
+            </plugin>
+
+            <!-- Runs JUnit 5 tests during `mvn test` -->
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-surefire-plugin</artifactId>
+                <version>3.2.5</version>
             </plugin>
         </plugins>
     </build>
