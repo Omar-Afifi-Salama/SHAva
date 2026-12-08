@@ -8,9 +8,12 @@ import java.sql.Statement;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.function.Function;
 import javax.sql.DataSource;
 
 public class Database {
+
+    private static final ThreadLocal<Boolean> IN_TRANSACTION = ThreadLocal.withInitial(() -> false);
 
     private final DataSource dataSource;
 
@@ -193,5 +196,33 @@ public class Database {
 
     public <T> Query<T> from(Class<T> type) {
         return new Query<>(this, type);
+    }
+
+    // --- ACID ---
+    public <T> T transaction(Function<TxContext, T> work) {
+        if (IN_TRANSACTION.get()) {
+            throw new DatabaseException("Transactions do not nest", null);
+        }
+
+        try (Connection conn = dataSource.getConnection()) {
+            IN_TRANSACTION.set(true);
+            TxContext ctx = new TxContext(conn);
+
+            try {
+                T result = work.apply(ctx);
+                ctx.commit();
+                return result;
+            } catch (Exception e) {
+                ctx.rollback();
+
+                if (e instanceof RuntimeException re) throw re;
+
+                throw new DatabaseException("Transaction failed", e);
+            } finally {
+                IN_TRANSACTION.set(false);
+            }
+        } catch (SQLException e) {
+            throw new DatabaseException("Failed to connect to database", e);
+        }
     }
 }

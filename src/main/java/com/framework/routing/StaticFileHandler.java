@@ -1,9 +1,9 @@
 package com.framework.routing;
 
 import com.framework.http.Response;
+import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.io.IOException;
 import java.util.HashMap;
 import java.util.Map;
 
@@ -68,7 +68,7 @@ public class StaticFileHandler {
                 return DEFAULT_MIME_TYPE;
             }
             return mimeType;
-        } catch (IOException _) {
+        } catch (IOException e) {
             return DEFAULT_MIME_TYPE;
         }
     }

@@ -1,0 +1,94 @@
+package com.framework.data;
+
+import java.sql.Connection;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Optional;
+
+public class TxContext {
+
+    private final Connection connection;
+
+    TxContext(Connection connection) {
+        this.connection = connection;
+
+        try {
+            connection.setAutoCommit(false);
+        } catch (SQLException e) {
+            throw new DatabaseException("Failed to begin transaction", e);
+        }
+    }
+
+    public int execute(String sql, Object... params) {
+        try (PreparedStatement stmt = connection.prepareStatement(sql)) {
+            bindParams(stmt, params);
+            return stmt.executeUpdate();
+        } catch (SQLException e) {
+            throw new DatabaseException("Failed to execute: " + sql, e);
+        }
+    }
+
+    public <T> List<T> query(String sql, RowMapper<T> mapper, Object... params) {
+        try (PreparedStatement stmt = connection.prepareStatement(sql)) {
+            bindParams(stmt, params);
+
+            try (ResultSet rs = stmt.executeQuery()) {
+                List<T> results = new ArrayList<>();
+
+                while (rs.next()) {
+                    results.add(mapper.map(rs));
+                }
+
+                return results;
+            }
+        } catch (SQLException e) {
+            throw new DatabaseException("Failed to query: " + sql, e);
+        }
+    }
+
+    public <T> List<T> query(String sql, Class<T> type, Object... params) {
+        return query(sql, AutoMapper.of(type), params);
+    }
+
+    public <T> Optional<T> queryOne(String sql, RowMapper<T> mapper, Object... params) {
+        List<T> results = query(sql, mapper, params);
+        return results.isEmpty() ? Optional.empty() : Optional.of(results.get(0));
+    }
+
+    public <T> Optional<T> queryOne(String sql, Class<T> type, Object... params) {
+        return queryOne(sql, AutoMapper.of(type), params);
+    }
+
+    private void bindParams(PreparedStatement stmt, Object... params) throws SQLException {
+        for (int i = 0; i < params.length; i++) {
+            stmt.setObject(i + 1, params[i]);
+        }
+    }
+
+    void commit() {
+        try {
+            connection.commit();
+        } catch (SQLException e) {
+            throw new DatabaseException("Failed to commit transaction", e);
+        }
+    }
+
+    void rollback() {
+        try {
+            connection.rollback();
+        } catch (SQLException e) {
+            throw new DatabaseException("Failed to rollback transaction", e);
+        }
+    }
+
+    void close() {
+        try {
+            connection.close();
+        } catch (SQLException e) {
+            throw new DatabaseException("Failed to close connection", e);
+        }
+    }
+}
