@@ -12,6 +12,8 @@ import java.nio.charset.StandardCharsets;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.Executor;
+import java.util.concurrent.Executors;
 import java.util.function.BiFunction;
 import java.util.function.Function;
 
@@ -19,9 +21,24 @@ public class Server {
 
     private final int port;
     private final RouteRegistry registry = new RouteRegistry();
+    private Executor executor; // null = the JDK HttpServer's built-in default
 
     public Server(int port) {
         this.port = port;
+    }
+
+    /**
+     * Convenience constructor: serves requests on a fixed pool of
+     * {@code threads} worker threads. Use {@link #setExecutor(Executor)} for
+     * finer control (e.g. Executors.newVirtualThreadPerTaskExecutor()).
+     */
+    public Server(int port, int threads) {
+        this.port = port;
+        this.executor = Executors.newFixedThreadPool(threads);
+    }
+
+    public void setExecutor(Executor executor) {
+        this.executor = executor;
     }
 
     public void registerControllers(Class<?>... controllerClasses) {
@@ -38,6 +55,10 @@ public class Server {
 
     public void start() throws IOException {
         HttpServer server = HttpServer.create(new InetSocketAddress(this.port), 0);
+
+        if (this.executor != null) {
+            server.setExecutor(this.executor);
+        }
 
         server.createContext("/", this::handleExchange);
 
