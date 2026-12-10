@@ -13,9 +13,7 @@ import java.util.Map;
 import java.util.Optional;
 
 /**
- * JSON API endpoints demonstrating the newer framework features:
- * JSON request bodies, framework sessions, and request attributes.
- * HTML pages live in the other controllers; this controller is API-only.
+ * JSON API endpoints: bodies, sessions, attributes.
  */
 @Controller("/api")
 public class ApiController {

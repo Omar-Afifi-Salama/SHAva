@@ -33,9 +33,7 @@ public class Route {
         this.filters = filters != null ? filters : Collections.emptyList();
     }
 
-    /**
-     * Checks if the incoming request method and URL path match this route.
-     */
+    // finds by URL match, fills path params
     public boolean matches(String method, String requestPath) {
         return (
             this.httpMethod.equalsIgnoreCase(method) &&
@@ -43,17 +41,14 @@ public class Route {
         );
     }
 
-    /**
-     * Extracts dynamic path parameters from the URL matching capture groups.
-     * e.g., for pattern "/users/([^/]+)" and path "/users/42", extracts {"id": "42"}.
-     */
+    // :id -> {"id": "42"}
     public Map<String, String> extractPathParams(String requestPath) {
         Map<String, String> params = new HashMap<>();
         Matcher matcher = this.pathPattern.matcher(requestPath);
 
         if (matcher.matches()) {
             for (int i = 0; i < paramNames.size(); i++) {
-                // Matcher group 0 is the full URL; captured sub-groups start at index 1
+                // group 0 = full match
                 params.put(paramNames.get(i), matcher.group(i + 1));
             }
         }

@@ -120,11 +120,7 @@ public class Request {
         return this;
     }
 
-    /**
-     * The parsed JSON body (application/json requests only), as a Map.
-     * Re-parses per call — request-sized payloads make this cheap.
-     * Malformed JSON throws JsonException (surface as a 500).
-     */
+    // JSON body; null for form requests
     @SuppressWarnings("unchecked")
     public Map<String, Object> jsonBody() {
         if (rawBody == null || rawBody.isBlank()) {
@@ -133,11 +129,7 @@ public class Request {
         return (Map<String, Object>) com.framework.json.Json.parse(rawBody);
     }
 
-    /**
-     * Shared state between filters and controllers on one request —
-     * the equivalent of Express's res.locals. E.g. an auth filter stores
-     * the user here for the controller to read.
-     */
+    // filter -> controller state
     public Map<String, Object> attributes() {
         return attributes;
     }

@@ -9,15 +9,7 @@ import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * Minimal zero-dependency JSON support.
- *
- * serialize: objects -> JSON via reflection over instance fields (camelCase
- * keys — the JSON wire convention, deliberately different from the snake_case
- * database bridge). Supports String, numbers, Boolean, Map (object),
- * List (array), and null. Circular references throw; NaN/Infinity become null.
- *
- * parse: JSON text -> Map, List, String, Long, Double, Boolean, null.
- * Trailing content after the top-level value is an error.
+ * Minimal zero-dependency JSON: serialize objects, parse text.
  */
 public final class Json {
 
@@ -29,6 +21,7 @@ public final class Json {
 
     public static String serialize(Object value) {
         StringBuilder sb = new StringBuilder();
+        // identity-based cycle detection
         write(sb, value, java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>()));
         return sb.toString();
     }
@@ -41,7 +34,7 @@ public final class Json {
         } else if (value instanceof Boolean || value instanceof Integer || value instanceof Long) {
             sb.append(value);
         } else if (value instanceof Double d && (d.isNaN() || d.isInfinite())) {
-            sb.append("null"); // NaN/Infinity are not legal JSON
+            sb.append("null"); // NaN/Infinity not legal JSON
         } else if (value instanceof Number n) {
             sb.append(n);
         } else if (value instanceof Map<?, ?> map) {
@@ -97,7 +90,8 @@ public final class Json {
         }
         sb.append('}');
 
-        active.remove(value); // shared references are fine; only cycles throw
+        // shared refs fine, cycles throw
+        active.remove(value);
     }
 
     private static void writeString(StringBuilder sb, String s) {
@@ -112,7 +106,7 @@ public final class Json {
                 case '\t' -> sb.append("\\t");
                 default -> {
                     if (c < 0x20) {
-                        sb.append("\\u%04x".formatted((int) c)); // control chars are illegal raw
+                        sb.append("\\u%04x".formatted((int) c)); // control chars illegal raw
                     } else {
                         sb.append(c);
                     }
@@ -131,7 +125,7 @@ public final class Json {
         );
     }
 
-    // --- Parsing (recursive descent over a moving position) ---
+    // --- Parsing ---
 
     public static Object parse(String text) {
         Parser parser = new Parser(text);

@@ -54,11 +54,7 @@ public class TxContext {
     public <T> void insertAll(List<T> entities) {
         if (entities.isEmpty()) return;
 
-        // Per-row inserts rather than one multi-row INSERT: the SQLite driver's
-        // getGeneratedKeys() returns only the LAST row's rowid for multi-row
-        // statements (verified by probe), so per-row inserts are the only way to
-        // write back correct ids. Atomicity still holds — every insert runs on
-        // this transaction's connection.
+        // per-row: SQLite gives one generated key only (probed)
         EntityMeta meta = EntityMeta.of(entities.get(0).getClass());
         for (T entity : entities) {
             insertOne(entity, meta);
@@ -102,8 +98,7 @@ public class TxContext {
                 long key = keys.getLong(1);
                 Class<?> idType = meta.idField().field().getType();
 
-                // if/else, not ternary: mixed int/long branches get promoted
-                // to long and boxed as Long, which breaks int id fields
+                // if/else: ternary promotes to Long
                 Object idValue;
                 if (idType == int.class || idType == Integer.class) {
                     idValue = (int) key;
@@ -119,8 +114,7 @@ public class TxContext {
 
     @SuppressWarnings("unchecked")
     public <T> void insertAll(T... entities) {
-        // Must convert explicitly: a T[] argument matches this varargs overload
-        // itself, so calling insertAll(entities) would recurse forever
+        // must convert: T[] matches this varargs overload
         insertAll(Arrays.asList(entities));
     }
 

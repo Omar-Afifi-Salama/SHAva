@@ -8,5 +8,5 @@ import java.lang.annotation.Target;
 @Retention(RetentionPolicy.RUNTIME)
 @Target(ElementType.TYPE)
 public @interface Table {
-    String value() default ""; // Optional: defaults to snake_case class name
+    String value() default ""; // defaults to snake_case class name
 }

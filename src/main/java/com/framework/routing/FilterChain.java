@@ -28,13 +28,12 @@ public class FilterChain {
     }
 
     public Response next(Request req) {
-        // Execute filters sequentially if any remain
+        // filters first, then controller
         if (index < filters.size()) {
             Filter currentFilter = filters.get(index++);
             return currentFilter.doFilter(req, this);
         }
 
-        // Once filters are exhausted, invoke the target controller method
         try {
             Object result = targetMethod.invoke(controllerInstance, req);
 
@@ -46,17 +45,15 @@ public class FilterChain {
 
             return Response.error(500, "Unsupported Controller Return Type");
         } catch (Exception e) {
-            // Unwrap reflection's InvocationTargetException: the controller's own
-            // exception is the one the app handler should see
+            // unwrap reflection wrapper
             Throwable cause = e.getCause() != null ? e.getCause() : e;
             Exception error = cause instanceof Exception ex ? ex : new Exception(cause);
 
+            // custom 500, floor to default on failure
             if (errorHandler != null) {
                 try {
                     return errorHandler.apply(req, error);
                 } catch (Exception handlerFailure) {
-                    // Floor: a crashing error handler must not hide the original
-                    // failure — fall back to the built-in 500
                 }
             }
             return Response.error(500, "Controller Error: " + cause.getMessage());

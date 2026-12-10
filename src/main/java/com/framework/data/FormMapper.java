@@ -9,16 +9,7 @@ import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * Binds HTTP form parameters onto a model instance — the request-side mirror
- * of AutoMapper (which maps database rows onto models).
- *
- * Binding rules:
- *  - params are matched to fields by snake_case name (userId -> user_id)
- *  - absent params leave the field at its constructor default
- *  - blank values bind as null for boxed types; primitives are skipped
- *  - booleans follow checkbox semantics: "on"/"true"/"1"/"yes" -> true,
- *    anything else present -> false, absent -> default
- *  - unsupported field types are skipped (single-value, flat models only)
+ * Binds form params onto a model (the request-side AutoMapper).
  */
 public class FormMapper<T> {
 

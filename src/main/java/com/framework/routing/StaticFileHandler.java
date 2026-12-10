@@ -16,37 +16,30 @@ public class StaticFileHandler {
         this.publicDir = publicDir;
     }
 
-    /**
-     * Attempts to resolve a URL path to a file inside publicDir.
-     * Returns a Response object if found, or null if no matching file exists.
-     */
+    // resolves to a file in publicDir; null = not found
     public Response serve(String requestPath) {
         try {
-            // 1. Normalize and resolve target path
             Path baseDir = Path.of(publicDir).toAbsolutePath().normalize();
             String relativePath = requestPath.startsWith("/")
                 ? requestPath.substring(1)
                 : requestPath;
             Path targetPath = baseDir.resolve(relativePath).normalize();
 
-            // 2. SECURITY CHECK: Prevent Directory Traversal Attack
-            // Ensures requestPath didn't escape outside the public directory using ../
+            // traversal guard
             if (!targetPath.startsWith(baseDir)) {
                 return Response.error(403, "Access Denied");
             }
 
-            // 3. Check if file exists and is a readable file (e.g., not a folder)
             if (!Files.isRegularFile(targetPath)) {
-                return null; // File not found; let RouteRegistry issue a 404
+                return null;
             }
 
-            // 4. Read bytes and construct Response
             byte[] fileBytes = Files.readAllBytes(targetPath);
             String mimeType = getMimeType(targetPath);
 
             Map<String, String> headers = new HashMap<>();
             headers.put("Content-Type", mimeType);
-            headers.put("Cache-Control", "max-age=3600"); // Cache for 1 hour
+            headers.put("Cache-Control", "max-age=3600");
 
             return new Response(200, mimeType, fileBytes, headers);
         } catch (Exception e) {
@@ -54,9 +47,7 @@ public class StaticFileHandler {
         }
     }
 
-    /**
-     * Determines the correct Content-Type header based on file extension.
-     */
+    // mime type from file extension
     private String getMimeType(Path filePath) {
         if (filePath == null) {
             throw new NullPointerException("filePath cannot be null");

@@ -123,7 +123,7 @@ public class Query<T> {
         return this;
     }
 
-    // --- Executer Methods ---
+    // --- Terminals ---
 
     public List<T> get() {
         String sql = compileSelect();

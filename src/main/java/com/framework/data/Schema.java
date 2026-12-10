@@ -43,7 +43,7 @@ public class Schema {
 
         db.execute(sql);
 
-        // Secondary indexes live outside CREATE TABLE: one statement each
+        // one statement per index
         for (String column : table.indexColumns()) {
             db.execute(
                 "CREATE INDEX IF NOT EXISTS %s_%s_idx ON %s (%s)".formatted(

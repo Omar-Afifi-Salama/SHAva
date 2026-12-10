@@ -21,18 +21,14 @@ public class Server {
 
     private final int port;
     private final RouteRegistry registry = new RouteRegistry();
-    private Executor executor; // null = the JDK HttpServer's built-in default
+    private Executor executor; // null = JDK default
     private HttpServer httpServer;
 
     public Server(int port) {
         this.port = port;
     }
 
-    /**
-     * Convenience constructor: serves requests on a fixed pool of
-     * {@code threads} worker threads. Use {@link #setExecutor(Executor)} for
-     * finer control (e.g. Executors.newVirtualThreadPerTaskExecutor()).
-     */
+    // fixed thread pool
     public Server(int port, int threads) {
         this.port = port;
         this.executor = Executors.newFixedThreadPool(threads);
@@ -68,10 +64,7 @@ public class Server {
         this.httpServer = server;
     }
 
-    /**
-     * Graceful shutdown: stops accepting new requests and lets the running
-     * ones finish (up to the delay in seconds).
-     */
+    // graceful shutdown
     public void stop(int delaySeconds) {
         if (this.httpServer != null) {
             this.httpServer.stop(delaySeconds);
@@ -80,27 +73,25 @@ public class Server {
 
     private void handleExchange(HttpExchange exchange) throws IOException {
         try {
-            // Base HTTP Request info
             String path = exchange.getRequestURI().getPath();
             String method = exchange.getRequestMethod();
 
-            // Extract headers
             Map<String, String> headers = parseHeaders(exchange.getRequestHeaders());
 
-            // Extract cookies (case-insensitive lookup via getFirst)
-            String rawCookieHeader = exchange.getRequestHeaders().getFirst("Cookie");
-            Map<String, String> cookies = parseInput(rawCookieHeader, ";");
+            Map<String, String> cookies = parseInput(
+                exchange.getRequestHeaders().getFirst("Cookie"),
+                ";"
+            );
 
-            // Query parameters
-            String rawQuery = exchange.getRequestURI().getQuery();
-            Map<String, String> queryParams = parseInput(rawQuery, "&");
+            Map<String, String> queryParams = parseInput(
+                exchange.getRequestURI().getQuery(),
+                "&"
+            );
 
-            // Body parameters (POST/PUT form data)
             InputStream inputStream = exchange.getRequestBody();
             String rawBody = new String(inputStream.readAllBytes(), StandardCharsets.UTF_8);
             Map<String, String> bodyParams = parseInput(rawBody, "&");
 
-            // Instantiate Request Object
             Request req = new Request(
                 path,
                 method,
@@ -111,20 +102,17 @@ public class Server {
                 bodyParams
             );
 
-            // JSON bodies: keep the raw text for req.jsonBody()
-            // (JDK's headers map is case-insensitive for the lookup)
+            // keep raw JSON body
             String contentType = exchange.getRequestHeaders().getFirst("Content-Type");
             if (contentType != null && contentType.toLowerCase().contains("application/json")) {
                 req.setRawBody(rawBody);
             }
 
-            // Dispatch to RouteRegistry (Executes FilterChain then Controller)
             Response res = registry.dispatch(req);
 
-            // Serialize Response back to HttpExchange
             writeResponse(exchange, res);
         } catch (Exception e) {
-            // Emergency fallback error response
+            // emergency 500
             byte[] errorBytes = ("Server Error: " + e.getMessage()).getBytes(
                 StandardCharsets.UTF_8
             );
@@ -136,7 +124,6 @@ public class Server {
     }
 
     private void writeResponse(HttpExchange exchange, Response res) throws IOException {
-        // Set HTTP Response Headers
         if (res.getHeaders() != null) {
             for (Map.Entry<String, String> header : res.getHeaders().entrySet()) {
                 exchange.getResponseHeaders().set(header.getKey(), header.getValue());
@@ -145,10 +132,8 @@ public class Server {
 
         byte[] bodyBytes = res.getBody() != null ? res.getBody() : new byte[0];
 
-        // Send status code and body length
         exchange.sendResponseHeaders(res.getStatusCode(), bodyBytes.length);
 
-        // Write response payload
         try (OutputStream os = exchange.getResponseBody()) {
             os.write(bodyBytes);
         }

@@ -6,13 +6,7 @@ import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * Framework-level, in-memory cookie sessions — the express-session
- * equivalent. Storage: session token -> arbitrary attribute map.
- * The token travels in a browser cookie; the data never leaves the server.
- *
- * Sessions are created via Sessions.start() (which returns the Session),
- * attached to responses with session.cookie(), and read back with
- * Sessions.from(req). Destroying is Sessions.destroy(req).
+ * In-memory cookie sessions: token -> attribute map. Cookie helper included.
  */
 public class Sessions {
 
@@ -22,10 +16,7 @@ public class Sessions {
 
     private Sessions() {}
 
-    /**
-     * Creates a fresh session. Attach it to a response with the returned
-     * session's cookie() header value.
-     */
+    // creates a session; attach with session.cookie()
     public static Session start() {
         String token = UUID.randomUUID().toString();
         Map<String, Object> data = new ConcurrentHashMap<>();
@@ -33,10 +24,7 @@ public class Sessions {
         return new Session(token, data);
     }
 
-    /**
-     * The request's session, or empty when the request carries no valid
-     * session cookie.
-     */
+    // request's session; empty without valid cookie
     public static Optional<Session> from(Request req) {
         String token = req.getCookie(COOKIE_NAME);
         if (token == null) {
@@ -56,14 +44,12 @@ public class Sessions {
         }
     }
 
-    /** The response header value that expires the session cookie. */
+    /** response header that expires the cookie */
     public static String expiredCookie() {
         return COOKIE_NAME + "=; Path=/; Max-Age=0";
     }
 
-    /**
-     * One live session: the opaque token (for the cookie) and its data map.
-     */
+    // one session: token + data
     public record Session(String token, Map<String, Object> data) {
         public String cookie() {
             return COOKIE_NAME + "=" + token + "; Path=/; HttpOnly";

@@ -24,14 +24,10 @@ public class RouteRegistry {
     private final List<Route> routes = new ArrayList<>();
     private final StaticFileHandler staticFileHandler = new StaticFileHandler("public");
 
-    // Optional app-supplied handlers; null keeps the built-in default responses.
-    // The error handler receives the ORIGINAL exception (unwrapped from reflection).
+    // app handlers; null = built-in defaults
     private Function<Request, Response> notFoundHandler;
     private BiFunction<Request, Exception, Response> errorHandler;
 
-    /**
-     * Accepts one or more controller classes and registers their annotated routes.
-     */
     public void register(Class<?>... controllerClasses) {
         for (Class<?> controllerClass : controllerClasses) {
             registerController(controllerClass);
@@ -46,29 +42,21 @@ public class RouteRegistry {
         this.errorHandler = handler;
     }
 
-    /**
-     * Scans a single controller class for @Controller, route annotations (@Get, @Post),
-     * and filters (@Use).
-     */
     public void registerController(Class<?> ControllerClass) {
         if (!ControllerClass.isAnnotationPresent(Controller.class)) {
             return;
         }
 
         try {
-            // 1. Instantiate the controller using its default constructor
             Object controllerInstance = ControllerClass.getDeclaredConstructor().newInstance();
 
-            // 2. Read base path from @Controller(value = "...")
             Controller controllerAnno = ControllerClass.getAnnotation(Controller.class);
             String basePath = controllerAnno.value();
 
-            // 3. Instantiate class-level filters defined via @Use
             List<Filter> classFilters = instantiateFilters(
                 ControllerClass.getAnnotation(Use.class)
             );
 
-            // 4. Inspect methods for route annotations
             for (Method method : ControllerClass.getDeclaredMethods()) {
                 String httpMethod = null;
                 String methodPath = null;
@@ -93,22 +81,18 @@ public class RouteRegistry {
                     methodPath = method.getAnnotation(Options.class).value();
                 }
 
-                // If method has a valid HTTP route annotation, process it
                 if (httpMethod != null && methodPath != null) {
                     String fullPath = normalizePath(basePath, methodPath);
 
-                    // Parse path variable names (:id) and build matching regex Pattern
                     List<String> paramNames = new ArrayList<>();
                     Pattern pathPattern = compilePathToRegex(fullPath, paramNames);
 
-                    // Merge class-level filters with method-level filters
                     List<Filter> methodFilters = instantiateFilters(
                         method.getAnnotation(Use.class)
                     );
                     List<Filter> combinedFilters = new ArrayList<>(classFilters);
                     combinedFilters.addAll(methodFilters);
 
-                    // Build and store internal Route record
                     routes.add(
                         new Route(
                             httpMethod,
@@ -129,18 +113,12 @@ public class RouteRegistry {
         }
     }
 
-    /**
-     * Matches incoming HTTP requests to a registered route, populates path parameters,
-     * and executes the route pipeline.
-     */
     public Response dispatch(Request req) {
         for (Route route : routes) {
             if (route.matches(req.getMethod(), req.getPath())) {
-                // Extract parameters from path (e.g. /users/42 -> {"id": "42"})
                 Map<String, String> pathParams = route.extractPathParams(req.getPath());
                 req.setPathParams(pathParams);
 
-                // Create a fresh FilterChain instance for this request and execute
                 FilterChain chain = new FilterChain(
                     route.getFilters(),
                     route.getControllerInstance(),
@@ -159,19 +137,17 @@ public class RouteRegistry {
             }
         }
 
-        // App handler first; a failing handler falls back to the built-in 404
-        // (error handling needs a floor — never worse than the default)
+        // custom 404, floor to default on failure
         if (notFoundHandler != null) {
             try {
                 return notFoundHandler.apply(req);
             } catch (Exception ignored) {
-                // fall through to the default
             }
         }
         return Response.error(404, "Page Not Found");
     }
 
-    // --- Helper Methods ---
+    // --- Helpers ---
 
     private String normalizePath(String basePath, String methodPath) {
         String combined = (basePath + "/" + methodPath).replaceAll("/+", "/");
@@ -182,18 +158,17 @@ public class RouteRegistry {
     }
 
     private Pattern compilePathToRegex(String path, List<String> paramNamesOut) {
-        // Find path param tokens starting with ':' e.g. :id or :userId
         Pattern tokenPattern = Pattern.compile(":([a-zA-Z0-9_]+)");
         Matcher matcher = tokenPattern.matcher(path);
 
         StringBuffer regexBuffer = new StringBuffer("^");
         while (matcher.find()) {
-            paramNamesOut.add(matcher.group(1)); // Save parameter name ("id")
-            matcher.appendReplacement(regexBuffer, "([^/]+)"); // Replace with capture group regex
+            paramNamesOut.add(matcher.group(1));
+            matcher.appendReplacement(regexBuffer, "([^/]+)");
         }
         matcher.appendTail(regexBuffer);
 
-        // Convert wildcards * to regex .* and end anchor $
+        // :id -> capture group, * -> .*
         String finalRegex = regexBuffer.toString().replace("*", ".*") + "$";
         return Pattern.compile(finalRegex);
     }

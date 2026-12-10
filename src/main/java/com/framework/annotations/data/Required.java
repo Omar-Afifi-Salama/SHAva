@@ -6,8 +6,7 @@ import java.lang.annotation.RetentionPolicy;
 import java.lang.annotation.Target;
 
 /**
- * Marks a model field as mandatory during form binding: FormMapper throws
- * BindException when the parameter is absent or blank.
+ * Required field for form binding; FormMapper throws when absent.
  */
 @Retention(RetentionPolicy.RUNTIME)
 @Target(ElementType.FIELD)
