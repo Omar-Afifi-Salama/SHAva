@@ -6,6 +6,7 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
 
@@ -53,34 +54,36 @@ public class TxContext {
     public <T> void insertAll(List<T> entities) {
         if (entities.isEmpty()) return;
 
+        // Per-row inserts rather than one multi-row INSERT: the SQLite driver's
+        // getGeneratedKeys() returns only the LAST row's rowid for multi-row
+        // statements (verified by probe), so per-row inserts are the only way to
+        // write back correct ids. Atomicity still holds — every insert runs on
+        // this transaction's connection.
         EntityMeta meta = EntityMeta.of(entities.get(0).getClass());
+        for (T entity : entities) {
+            insertOne(entity, meta);
+        }
+    }
+
+    private <T> void insertOne(T entity, EntityMeta meta) {
         List<EntityMeta.ColumnField> fields = meta.regularFields();
 
         StringBuilder cols = new StringBuilder();
-        for (int i = 0; i < fields.size(); i++) {
-            if (i > 0) cols.append(", ");
-            cols.append(fields.get(i).columnName());
-        }
-
-        StringBuilder groups = new StringBuilder();
-        for (int i = 0; i < entities.size(); i++) {
-            if (i > 0) groups.append(", ");
-            groups.append("(");
-            for (int j = 0; j < fields.size(); j++) {
-                if (j > 0) groups.append(", ");
-                groups.append("?");
-            }
-            groups.append(")");
-        }
-
+        StringBuilder placeholders = new StringBuilder();
         List<Object> params = new ArrayList<>();
-        for (T entity : entities) {
-            for (EntityMeta.ColumnField f : fields) {
-                params.add(meta.getFieldValue(f, entity));
+
+        for (int i = 0; i < fields.size(); i++) {
+            EntityMeta.ColumnField col = fields.get(i);
+            if (i > 0) {
+                cols.append(", ");
+                placeholders.append(", ");
             }
+            cols.append(col.columnName());
+            placeholders.append("?");
+            params.add(meta.getFieldValue(col, entity));
         }
 
-        String sql = "INSERT INTO %s (%s) VALUES %s".formatted(meta.tableName(), cols, groups);
+        String sql = "INSERT INTO %s (%s) VALUES (%s)".formatted(meta.tableName(), cols, placeholders);
 
         try (
             PreparedStatement stmt = connection.prepareStatement(
@@ -92,35 +95,33 @@ public class TxContext {
             stmt.executeUpdate();
 
             try (ResultSet keys = stmt.getGeneratedKeys()) {
-                for (T entity : entities) {
-                    if (!keys.next()) {
-                        throw new DatabaseException(
-                            "insertAll: fewer generated keys than entities",
-                            null
-                        );
-                    }
-                    long key = keys.getLong(1);
-                    Class<?> idType = meta.idField().field().getType();
-
-                    // if/else, not ternary: mixed int/long branches get promoted
-                    // to long and boxed as Long, which breaks int id fields
-                    Object idValue;
-                    if (idType == int.class || idType == Integer.class) {
-                        idValue = (int) key;
-                    } else {
-                        idValue = key;
-                    }
-                    meta.setIdValue(entity, idValue);
+                if (!keys.next()) {
+                    throw new DatabaseException("insertOne: no generated key returned", null);
                 }
+
+                long key = keys.getLong(1);
+                Class<?> idType = meta.idField().field().getType();
+
+                // if/else, not ternary: mixed int/long branches get promoted
+                // to long and boxed as Long, which breaks int id fields
+                Object idValue;
+                if (idType == int.class || idType == Integer.class) {
+                    idValue = (int) key;
+                } else {
+                    idValue = key;
+                }
+                meta.setIdValue(entity, idValue);
             }
         } catch (SQLException e) {
-            throw new DatabaseException("Failed to insert batch: " + sql, e);
+            throw new DatabaseException("Failed to insert: " + sql, e);
         }
     }
 
     @SuppressWarnings("unchecked")
     public <T> void insertAll(T... entities) {
-        insertAll(entities);
+        // Must convert explicitly: a T[] argument matches this varargs overload
+        // itself, so calling insertAll(entities) would recurse forever
+        insertAll(Arrays.asList(entities));
     }
 
     public <T> List<T> query(String sql, Class<T> type, Object... params) {
