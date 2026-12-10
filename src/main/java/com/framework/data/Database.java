@@ -199,8 +199,7 @@ public class Database {
     }
 
     // --- ACID ---
-    public <T> T transaction(Function<TxContext, T> work) {
-        if (IN_TRANSACTION.get()) {
+    public <T> T transaction(Function<TxContext, T> work) {        if (IN_TRANSACTION.get()) {
             throw new DatabaseException("Transactions do not nest", null);
         }
 
@@ -224,5 +223,13 @@ public class Database {
         } catch (SQLException e) {
             throw new DatabaseException("Failed to connect to database", e);
         }
+    }
+
+    public <T> void insertAll(List<T> entities) {
+        if (entities == null || entities.isEmpty()) return;
+        transaction(ctx -> {
+            ctx.insertAll(entities);
+            return null;
+        });
     }
 }
