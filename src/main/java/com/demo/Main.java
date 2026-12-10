@@ -1,5 +1,6 @@
 package com.demo;
 
+import com.demo.controllers.ApiController;
 import com.demo.controllers.AuthController;
 import com.demo.controllers.IndexController;
 import com.demo.controllers.NoteController;
@@ -24,6 +25,7 @@ public class Main {
             server.registerControllers(IndexController.class);
             server.registerControllers(AuthController.class);
             server.registerControllers(NoteController.class);
+            server.registerControllers(ApiController.class);
 
             server.start();
         } catch (Exception e) {

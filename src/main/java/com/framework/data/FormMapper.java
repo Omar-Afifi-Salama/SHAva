@@ -1,5 +1,6 @@
 package com.framework.data;
 
+import com.framework.annotations.data.Required;
 import java.lang.reflect.Constructor;
 import java.lang.reflect.Field;
 import java.lang.reflect.Modifier;
@@ -65,6 +66,16 @@ public class FormMapper<T> {
 
             for (FieldMeta meta : fields) {
                 String raw = params.get(meta.paramName());
+
+                if (raw == null || raw.isBlank()) {
+                    if (meta.field().isAnnotationPresent(Required.class)) {
+                        throw new BindException(
+                            "Missing required field: " + meta.paramName(),
+                            null
+                        );
+                    }
+                }
+
                 if (raw == null) {
                     continue; // absent param: field keeps its default
                 }

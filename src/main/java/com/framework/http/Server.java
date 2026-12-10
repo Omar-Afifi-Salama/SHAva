@@ -22,6 +22,7 @@ public class Server {
     private final int port;
     private final RouteRegistry registry = new RouteRegistry();
     private Executor executor; // null = the JDK HttpServer's built-in default
+    private HttpServer httpServer;
 
     public Server(int port) {
         this.port = port;
@@ -64,6 +65,17 @@ public class Server {
 
         System.out.println("Server started on http://localhost:" + this.port);
         server.start();
+        this.httpServer = server;
+    }
+
+    /**
+     * Graceful shutdown: stops accepting new requests and lets the running
+     * ones finish (up to the delay in seconds).
+     */
+    public void stop(int delaySeconds) {
+        if (this.httpServer != null) {
+            this.httpServer.stop(delaySeconds);
+        }
     }
 
     private void handleExchange(HttpExchange exchange) throws IOException {
@@ -98,6 +110,13 @@ public class Server {
                 queryParams,
                 bodyParams
             );
+
+            // JSON bodies: keep the raw text for req.jsonBody()
+            // (JDK's headers map is case-insensitive for the lookup)
+            String contentType = exchange.getRequestHeaders().getFirst("Content-Type");
+            if (contentType != null && contentType.toLowerCase().contains("application/json")) {
+                req.setRawBody(rawBody);
+            }
 
             // Dispatch to RouteRegistry (Executes FilterChain then Controller)
             Response res = registry.dispatch(req);

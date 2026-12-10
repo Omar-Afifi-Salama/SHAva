@@ -1,6 +1,8 @@
 package com.demo.controllers;
 
 import com.demo.auth.Session;
+import com.demo.filters.AuthFilter;
+import com.demo.filters.LoggingFilter;
 import com.demo.models.Note;
 import com.demo.models.User;
 import com.demo.util.Html;
@@ -9,8 +11,6 @@ import com.framework.annotations.http.Delete;
 import com.framework.annotations.http.Get;
 import com.framework.annotations.http.Post;
 import com.framework.annotations.http.Use;
-import com.demo.filters.AuthFilter;
-import com.demo.filters.LoggingFilter;
 import com.framework.data.Model;
 import com.framework.data.Query;
 import com.framework.http.Request;
@@ -30,10 +30,7 @@ public class NoteController {
     @Get("/")
     public Response index(Request req) {
         int userId = Session.userId(req);
-        List<Note> notes = Model.query(Note.class)
-            .where("userId", userId)
-            .orderByDesc("id")
-            .get();
+        List<Note> notes = Model.query(Note.class).where("userId", userId).orderByDesc("id").get();
 
         return Response.html(renderNotesPage(req, notes));
     }
@@ -78,8 +75,8 @@ public class NoteController {
     // JSON API: delete via fetch() from app.js
     @Delete("/:id")
     public Response destroy(Request req) {
-        int deleted = ownedNoteQuery(req).delete();
-        if (deleted == 0) {
+        boolean deleted = ownedNoteQuery(req).delete();
+        if (!deleted) {
             return Response.error(404, "Note not found");
         }
         return Response.json("{\"status\": \"deleted\"}");
@@ -90,7 +87,8 @@ public class NoteController {
     private String renderNotesPage(Request req, List<Note> notes) {
         StringBuilder cards = new StringBuilder();
         for (Note note : notes) {
-            cards.append("""
+            cards.append(
+                """
                 <article class="note-card" data-id="%d">
                     <h3>%s</h3>
                     <p>%s</p>
@@ -100,12 +98,13 @@ public class NoteController {
                     </footer>
                 </article>
                 """.formatted(
-                note.getId(),
-                Html.escape(note.getTitle()),
-                Html.escape(note.getBody()),
-                Html.escape(Html.formatDate(note.getCreatedAt())),
-                note.getId()
-            ));
+                    note.getId(),
+                    Html.escape(note.getTitle()),
+                    Html.escape(note.getBody()),
+                    Html.escape(Html.formatDate(note.getCreatedAt())),
+                    note.getId()
+                )
+            );
         }
 
         String username = Model.find(User.class, Session.userId(req))
@@ -166,9 +165,7 @@ public class NoteController {
         int userId = Session.userId(req);
         int noteId = parseId(req.getPathParam("id"));
 
-        return Model.query(Note.class)
-            .where("id", noteId)
-            .where("userId", userId);
+        return Model.query(Note.class).where("id", noteId).where("userId", userId);
     }
 
     private Optional<Note> ownedNote(Request req) {

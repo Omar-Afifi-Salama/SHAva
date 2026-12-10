@@ -8,6 +8,7 @@ public class TableBuilder {
     private String primaryKeySql;
     private final List<Column> columns = new ArrayList<>();
     private final List<String> foreignKeys = new ArrayList<>();
+    private final List<String> indexColumns = new ArrayList<>();
 
     public TableBuilder id(String name) {
         this.primaryKeySql = NamingUtils.toSnakeCase(name) + " INTEGER PRIMARY KEY AUTOINCREMENT";
@@ -70,6 +71,15 @@ public class TableBuilder {
         return this;
     }
 
+    public TableBuilder index(String column) {
+        String snake = NamingUtils.toSnakeCase(column.trim());
+        if (!NamingUtils.isSafeIdentifier(snake)) {
+            throw new DatabaseException("Invalid index column name: " + column, null);
+        }
+        indexColumns.add(snake);
+        return this;
+    }
+
     String buildColumns() {
         if (columns.isEmpty() && primaryKeySql == null) {
             throw new DatabaseException("Table has no columns defined", null);
@@ -88,6 +98,10 @@ public class TableBuilder {
         parts.addAll(foreignKeys);
 
         return String.join(", ", parts);
+    }
+
+    List<String> indexColumns() {
+        return indexColumns;
     }
 
     private Column addColumn(String name, String sqlType) {

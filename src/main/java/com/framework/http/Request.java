@@ -12,6 +12,8 @@ public class Request {
     private Map<String, String> pathParams;
     private Map<String, String> queryParams;
     private Map<String, String> bodyParams;
+    private String rawBody; // JSON bodies only; null for form bodies
+    private final Map<String, Object> attributes = new HashMap<>(); // filter -> controller state
 
     public Request(
         String path,
@@ -111,5 +113,32 @@ public class Request {
     public Request setBodyParams(Map<String, String> bodyParams) {
         if (bodyParams != null) this.bodyParams = bodyParams;
         return this;
+    }
+
+    public Request setRawBody(String rawBody) {
+        this.rawBody = rawBody;
+        return this;
+    }
+
+    /**
+     * The parsed JSON body (application/json requests only), as a Map.
+     * Re-parses per call — request-sized payloads make this cheap.
+     * Malformed JSON throws JsonException (surface as a 500).
+     */
+    @SuppressWarnings("unchecked")
+    public Map<String, Object> jsonBody() {
+        if (rawBody == null || rawBody.isBlank()) {
+            return null;
+        }
+        return (Map<String, Object>) com.framework.json.Json.parse(rawBody);
+    }
+
+    /**
+     * Shared state between filters and controllers on one request —
+     * the equivalent of Express's res.locals. E.g. an auth filter stores
+     * the user here for the controller to read.
+     */
+    public Map<String, Object> attributes() {
+        return attributes;
     }
 }

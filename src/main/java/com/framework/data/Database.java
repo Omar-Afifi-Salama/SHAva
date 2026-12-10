@@ -96,10 +96,18 @@ public class Database {
         Object idValue = meta.getIdValue(entity);
         boolean isNew = idValue == null || (idValue instanceof Number n && n.longValue() == 0L);
 
+        if (entity instanceof SaveHook hook) {
+            hook.beforeSave();
+        }
+
         if (isNew) {
             insert(entity, meta);
         } else {
             update(entity, meta, idValue);
+        }
+
+        if (entity instanceof SaveHook hook) {
+            hook.afterSave();
         }
 
         return entity;
