@@ -12,6 +12,8 @@ import java.nio.charset.StandardCharsets;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.BiFunction;
+import java.util.function.Function;
 
 public class Server {
 
@@ -24,6 +26,14 @@ public class Server {
 
     public void registerControllers(Class<?>... controllerClasses) {
         this.registry.register(controllerClasses);
+    }
+
+    public void setNotFoundHandler(Function<Request, Response> handler) {
+        this.registry.setNotFoundHandler(handler);
+    }
+
+    public void setErrorHandler(BiFunction<Request, Exception, Response> handler) {
+        this.registry.setErrorHandler(handler);
     }
 
     public void start() throws IOException {

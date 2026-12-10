@@ -14,6 +14,8 @@ import java.lang.reflect.Method;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.function.BiFunction;
+import java.util.function.Function;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -22,6 +24,11 @@ public class RouteRegistry {
     private final List<Route> routes = new ArrayList<>();
     private final StaticFileHandler staticFileHandler = new StaticFileHandler("public");
 
+    // Optional app-supplied handlers; null keeps the built-in default responses.
+    // The error handler receives the ORIGINAL exception (unwrapped from reflection).
+    private Function<Request, Response> notFoundHandler;
+    private BiFunction<Request, Exception, Response> errorHandler;
+
     /**
      * Accepts one or more controller classes and registers their annotated routes.
      */
@@ -29,6 +36,14 @@ public class RouteRegistry {
         for (Class<?> controllerClass : controllerClasses) {
             registerController(controllerClass);
         }
+    }
+
+    public void setNotFoundHandler(Function<Request, Response> handler) {
+        this.notFoundHandler = handler;
+    }
+
+    public void setErrorHandler(BiFunction<Request, Exception, Response> handler) {
+        this.errorHandler = handler;
     }
 
     /**
@@ -129,7 +144,8 @@ public class RouteRegistry {
                 FilterChain chain = new FilterChain(
                     route.getFilters(),
                     route.getControllerInstance(),
-                    route.getTargetMethod()
+                    route.getTargetMethod(),
+                    errorHandler
                 );
 
                 return chain.next(req);
@@ -143,6 +159,15 @@ public class RouteRegistry {
             }
         }
 
+        // App handler first; a failing handler falls back to the built-in 404
+        // (error handling needs a floor — never worse than the default)
+        if (notFoundHandler != null) {
+            try {
+                return notFoundHandler.apply(req);
+            } catch (Exception ignored) {
+                // fall through to the default
+            }
+        }
         return Response.error(404, "Page Not Found");
     }
 
