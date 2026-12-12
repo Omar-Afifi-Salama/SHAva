@@ -1,19 +1,19 @@
 package com.demo.controllers;
 
-import com.demo.auth.Session;
 import com.demo.filters.AuthFilter;
 import com.demo.models.Comment;
 import com.demo.models.Post;
 import com.demo.models.Vote;
-import com.demo.utils.Logging;
 import com.framework.annotations.http.Controller;
 import com.framework.annotations.http.Delete;
 import com.framework.annotations.http.Use;
 import com.framework.data.Mapper;
 import com.framework.data.Mapper.BindException;
 import com.framework.data.Model;
+import com.framework.filters.Logging;
 import com.framework.http.Request;
 import com.framework.http.Response;
+import com.framework.http.Sessions;
 import java.time.LocalDateTime;
 import java.util.Map;
 import java.util.Optional;
@@ -30,7 +30,7 @@ public class PostController {
     public Response comment(Request req) {
         try {
             Comment comment = Mapper.bind(Comment.class, req.getBodyParams()); // @Required body
-            comment.setUserId(Session.userId(req));
+            comment.setUserId(userId(req));
             comment.setPostId(parseId(req.param("id")));
             comment.setCreatedAt(LocalDateTime.now().toString());
             comment.save();
@@ -48,7 +48,7 @@ public class PostController {
             return Response.error(400, "JSON body required");
         }
         int value = "dislike".equals(body.get("vote")) ? -1 : 1;
-        int userId = Session.userId(req);
+        int userId = userId(req);
         int postId = parseId(req.param("id"));
 
         Optional<Vote> existing = Model.query(Vote.class)
@@ -80,7 +80,7 @@ public class PostController {
         int postId = parseId(req.param("id"));
         Optional<Post> post = Model.query(Post.class)
             .where("id", postId)
-            .where("userId", Session.userId(req)) // you can only delete your own post
+            .where("userId", userId(req)) // you can only delete your own post
             .first();
 
         if (post.isEmpty()) {
@@ -99,5 +99,10 @@ public class PostController {
         } catch (NumberFormatException e) {
             return -1; // never matches a real id
         }
+    }
+
+    /** The logged-in user's id (guaranteed present: AuthFilter guards every route). */
+    private int userId(Request req) {
+        return (Integer) Sessions.from(req).orElseThrow().data().get("userId");
     }
 }

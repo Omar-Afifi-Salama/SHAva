@@ -1,4 +1,4 @@
-package com.demo.utils;
+package com.framework.filters;
 
 import com.framework.http.Request;
 import com.framework.http.Response;
@@ -7,9 +7,11 @@ import com.framework.routing.FilterChain;
 
 /**
  * Morgan-style request logger (the npm middleware, Java edition).
- * Logs one colored line per request after it completes:
+ * Built-in utility filter: one colored line per completed request:
  *
  *   GET /feed 200 4.13 ms - 1.2kb
+ *
+ * Attach with @Use(Logging.class).
  */
 public class Logging implements Filter {
 
@@ -27,14 +29,13 @@ public class Logging implements Filter {
     private void log(Request req, Response res, long ms) {
         String method = color(methodColor(req.getMethod()), req.getMethod());
         String path = BOLD + req.getPath() + RESET;
-        int status = res.getStatusCode();
-        String statusText = color(statusColor(status), String.valueOf(status));
+        String statusText = color(statusColor(res.getStatusCode()), String.valueOf(res.getStatusCode()));
         String size = bytes(res.getBody() == null ? 0 : res.getBody().length);
 
         System.out.println(method + " " + path + " " + statusText + " " + ms + " ms - " + size);
     }
 
-    // --- One-line formatting helpers (kept tiny and testable) ---
+    // --- One-line formatting helpers ---
 
     private static String color(int code, String text) {
         return "\u001B[" + code + "m" + text + RESET;
@@ -42,11 +43,11 @@ public class Logging implements Filter {
 
     private static int methodColor(String method) {
         return switch (method) {
-            case "GET" -> 34;     // blue
-            case "POST" -> 33;    // yellow
+            case "GET" -> 34;          // blue
+            case "POST" -> 33;         // yellow
             case "PUT", "PATCH" -> 35; // magenta
-            case "DELETE" -> 31;  // red
-            default -> 36;        // cyan
+            case "DELETE" -> 31;       // red
+            default -> 36;             // cyan
         };
     }
 

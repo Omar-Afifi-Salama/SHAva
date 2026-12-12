@@ -1,13 +1,11 @@
 package com.demo.controllers;
 
-import com.demo.auth.Session;
 import com.demo.filters.AuthFilter;
 import com.demo.models.Comment;
 import com.demo.models.Post;
 import com.demo.models.User;
 import com.demo.models.Vote;
 import com.demo.models.VoteTally;
-import com.demo.utils.Logging;
 import com.demo.util.Html;
 import com.framework.annotations.http.Controller;
 import com.framework.annotations.http.Get;
@@ -15,8 +13,10 @@ import com.framework.annotations.http.Use;
 import com.framework.data.Mapper;
 import com.framework.data.Mapper.BindException;
 import com.framework.data.Model;
+import com.framework.filters.Logging;
 import com.framework.http.Request;
 import com.framework.http.Response;
+import com.framework.http.Sessions;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -35,7 +35,7 @@ public class FeedController {
 
     @Get("/")
     public Response feed(Request req) {
-        int userId = Session.userId(req);
+        int userId = userId(req);
         List<Post> posts = Model.query(Post.class).orderByDesc("id").limit(20).get();
 
         return Response.shava("feed.shava", Map.of(
@@ -48,7 +48,7 @@ public class FeedController {
     public Response create(Request req) {
         try {
             Post post = Mapper.bind(Post.class, req.getBodyParams()); // @Required body
-            post.setUserId(Session.userId(req));                      // ownership from the session
+            post.setUserId(userId(req));                              // ownership from the session
             post.setCreatedAt(LocalDateTime.now().toString());
             post.save();
         } catch (BindException e) {
@@ -116,5 +116,10 @@ public class FeedController {
 
     private String username(int userId) {
         return Model.find(User.class, userId).map(User::getUsername).orElse("unknown");
+    }
+
+    /** The logged-in user's id (guaranteed present: AuthFilter guards every route). */
+    private int userId(Request req) {
+        return (Integer) Sessions.from(req).orElseThrow().data().get("userId");
     }
 }

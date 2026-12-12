@@ -1,17 +1,18 @@
 package com.demo.controllers;
 
-import com.demo.auth.Session;
-import com.demo.utils.Logging;
+import com.demo.models.User;
+import com.framework.filters.Logging;
 import com.framework.annotations.http.Controller;
 import com.framework.annotations.http.Get;
 import com.framework.annotations.http.Post;
 import com.framework.annotations.http.Use;
 import com.framework.http.Request;
 import com.framework.http.Response;
+import com.framework.http.Sessions;
+import com.framework.http.Sessions.Session;
 import com.framework.data.Mapper;
 import com.framework.data.Mapper.BindException;
 import com.framework.data.Model;
-import com.demo.models.User;
 import java.util.Optional;
 
 /**
@@ -73,9 +74,10 @@ public class AuthController {
             .first();
 
         if (user.isPresent() && user.get().getPassword().equals(password)) {
-            String token = Session.start(user.get().getId());
-            return Response.redirect("/notes")
-                .setCookie(Session.COOKIE_NAME, token, "Path=/; HttpOnly");
+            Session session = Sessions.start();
+            session.data().put("userId", user.get().getId());
+            return Response.redirect("/feed")
+                .setHeader("Set-Cookie", session.cookie());
         }
 
         return Response.redirect("/login?error=1");
@@ -100,18 +102,16 @@ public class AuthController {
 
         user.save();
 
-        String token = Session.start(user.getId());
-        return Response.redirect("/notes")
-            .setCookie(Session.COOKIE_NAME, token, "Path=/; HttpOnly");
+        Session session = Sessions.start();
+        session.data().put("userId", user.getId());
+        return Response.redirect("/feed")
+            .setHeader("Set-Cookie", session.cookie());
     }
 
     @Post("/logout")
     public Response logout(Request req) {
-        String token = req.getCookie(Session.COOKIE_NAME);
-        if (token != null) {
-            Session.destroy(token);
-        }
+        Sessions.destroy(req);
         return Response.redirect("/login")
-            .setCookie(Session.COOKIE_NAME, "", "Path=/; Max-Age=0");
+            .setHeader("Set-Cookie", Sessions.expiredCookie());
     }
 }

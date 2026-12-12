@@ -531,7 +531,17 @@ else
 mvn compile exec:java -Dmain.class=com.framework.view.ShavaBuild -Dexec.args="views dist"
 ```
 
-Pages (no param header) compile to static `.html` in `dist/`; components are only pulled in through references. A VSCode highlighter for `.shava` lives in `vscode-shava/` (install as an unpacked extension).
+Pages (no param header) compile to static `.html` in `dist/`; components are only pulled in through references.
+
+### VSCode syntax highlighting
+
+Install the bundled TextMate grammar as an unpacked extension:
+
+```bash
+cp -r vscode-shava ~/.vscode/extensions/shava-syntax-0.1.0
+```
+
+Then reload VSCode (`Developer: Reload Window`) — `.shava` files get element/tag, attribute, string, `${...}` and keyword highlighting. (Alternatively, open `vscode-shava/` in VSCode and press F5.)
 
 
 ## Demo Application
