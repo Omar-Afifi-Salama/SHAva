@@ -16,20 +16,18 @@ abstract class Lexer {
     private static final Map<String, TokenType> keywords = Map.ofEntries(
         Map.entry("true", TokenType.TRUE),
         Map.entry("false", TokenType.FALSE),
+        Map.entry("void", TokenType.VOID),
         Map.entry("if", TokenType.IF),
         Map.entry("elif", TokenType.ELSE_IF),
         Map.entry("else", TokenType.ELSE),
         Map.entry("for", TokenType.FOR),
         Map.entry("while", TokenType.WHILE),
-        Map.entry("mut", TokenType.MUTABLE),
-        Map.entry("in", TokenType.IN),
         Map.entry("return", TokenType.RETURN),
         Map.entry("fn", TokenType.FUNCTION),
         Map.entry("int", TokenType.INT_KEYWORD),
         Map.entry("double", TokenType.DOUBLE_KEYWORD),
         Map.entry("bool", TokenType.BOOL_KEYWORD),
-        Map.entry("str", TokenType.STRING_KEYWORD),
-        Map.entry("struct", TokenType.STRUCT_KEYWORD)
+        Map.entry("str", TokenType.STRING_KEYWORD)
     );
 
     protected Lexer(String sourceCode) {
@@ -65,8 +63,12 @@ abstract class Lexer {
         return peek(0);
     }
 
+    protected char next() {
+        return peek(1);
+    }
+
     protected boolean matchNext(char expected) {
-        if (peek(1) != expected) {
+        if (next() != expected) {
             return false;
         }
 
@@ -94,7 +96,7 @@ abstract class Lexer {
             ++current;
         } while (isDigit(peek()));
 
-        if (peek() == '.' && isDigit(peek(1))) {
+        if (peek() == '.' && isDigit(next())) {
             isDouble = true;
             ++current;
             do {

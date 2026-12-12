@@ -17,24 +17,22 @@ enum TokenType {
     SLASH,
 
     // Logical Operators
-    AND, OR, NOT, // never short circuits
-    AND_AND, OR_OR, // always short circuits
+    AND, OR, NOT, // never short-circuits
+    AND_AND, OR_OR, // always short-circuits
     EQUAL_EQUAL, NOT_EQUAL,
     GREATER, GREATER_EQUAL,
-    LESSER, LESSER_EQUAL,
+    LESS, LESS_EQUAL,
 
     // Data Types
-    IDENTIFIER, STRING_KEYWORD, BOOL_KEYWORD, INT_KEYWORD, DOUBLE_KEYWORD, STRUCT_KEYWORD,
+    IDENTIFIER, STRING_KEYWORD, INT_KEYWORD, DOUBLE_KEYWORD, BOOL_KEYWORD,
 
     // Data Values
-    STRING, BOOL, INT, DOUBLE, STRUCT,
+    STRING, INT, DOUBLE, VOID,
+    TRUE, FALSE,
 
     // Keywords
-    TRUE, FALSE,
     IF, ELSE_IF, ELSE,
     FOR, WHILE,
-    MUTABLE,
-    IN,
     RETURN,
     FUNCTION,
 
@@ -54,6 +52,10 @@ enum ErrorType {
     UNTERMINATED_TOKEN
 }
 
-record Token(TokenType type, String literal, int line) {}
+enum VarType {
+    STRING, BOOL, INT, DOUBLE,
+}
+
+record Token(TokenType type, String lexeme, int line) {}
 record LexError(ErrorType error, String errorMessage, int line, int col) {}
 record LexList(List<Token> tokens, List<LexError> errors) {}

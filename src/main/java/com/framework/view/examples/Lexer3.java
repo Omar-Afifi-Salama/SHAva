@@ -2,7 +2,7 @@ package com.framework.view;
 
 public class Lexer3 {
     public static void main(String[] args) {
-        String s = "int x = 5; str y = '15'; double z = 25.0; struct a; str b = 'a";
+        String s = "int x = 5; str y = '15'; double z = 25.0; bool a = true; void b; str c = 'a";
         System.out.println(s);
         Lexer l = new CLexer(s);
         LexList lst = l.lex();

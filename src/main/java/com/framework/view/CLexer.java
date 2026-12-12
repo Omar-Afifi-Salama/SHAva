@@ -28,17 +28,21 @@ final class CLexer extends Lexer {
             case '}' -> addToken(TokenType.RIGHT_BRACE, null);
             case '[' -> addToken(TokenType.LEFT_BRACKET, null);
             case ']' -> addToken(TokenType.RIGHT_BRACKET, null);
-            case '$' -> addToken(TokenType.DOLLAR, null);
+//            case '$' -> addToken(TokenType.DOLLAR, null);
             case '#' -> addToken(TokenType.HASHTAG, null);
 
             // Arithmetic Operators
             case '+' -> addToken(matchNext('=') ? TokenType.PLUS_EQUAL : TokenType.PLUS, null);
             case '-' -> addToken(matchNext('=') ? TokenType.MINUS_EQUAL : TokenType.MINUS, null);
             case '*' -> {
-                if (matchNext('/')) {
-                    // raise error: this should be handled by /*
-                } else if (matchNext('*')) {
+                if (matchNext('*')) {
                     addToken(TokenType.STAR_STAR, null);
+                    /*
+                } else if (matchNext('/')) {
+                    // comment block
+                    // todo: skip block
+                    // raise error as it should have been already handled
+                */
                 } else {
                     addToken(TokenType.STAR, null);
                 }
@@ -48,9 +52,11 @@ final class CLexer extends Lexer {
                     // comment: skip rest of line
                     int idx = sourceCode.indexOf('\n', current);
                     current = (idx == -1) ? codeLength - 1: idx - 1;
+                    /*
                 } else if (matchNext('*')) {
                     // comment block
                     // todo: skip block
+                    */
                 } else {
                     addToken(TokenType.SLASH, null);
                 }
@@ -61,9 +67,9 @@ final class CLexer extends Lexer {
             case '|' -> addToken(matchNext('|') ? TokenType.OR_OR : TokenType.OR, null);
             case '!' -> addToken(matchNext('=') ? TokenType.NOT_EQUAL : TokenType.NOT, null);
             case '>' -> addToken(matchNext('=') ? TokenType.GREATER_EQUAL : TokenType.GREATER, null);
-            case '<' -> addToken(matchNext('=') ? TokenType.LESSER_EQUAL : TokenType.LESSER, null);
+            case '<' -> addToken(matchNext('=') ? TokenType.LESS_EQUAL : TokenType.LESS, null);
             case '\\' -> {
-                char nextChar = peek(1);
+                char nextChar = next();
                 ++current;
                 switch (nextChar) {
                     case '\\' -> addToken(TokenType.STRING, "\\");

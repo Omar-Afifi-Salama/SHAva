@@ -68,13 +68,53 @@ public final class Transpiler {
 
         if (type == LexType.CLexer) {
             lexer = new CLexer(sourceCode);
+        } else {
+            throw new IllegalArgumentException("Invalid Lexer type " + type);
         }
+
+        LexList lexList = lexer.lex();
+        // todo: check if errors were printed and exit after lexing
+
+        /*
+        Parser parser = new Parser(lexList.tokens());
+        List<stmt> stmts = parser.parse();
+
+        Analyzer analyzer = new Analyzer(stmts);
+        List<stmt> analyzedStmts = Analyzer.analyze();
+
+        Emitter emitter = new Emitter(analyzedStmts);
+        String transpiledCode = emitter.emit();
+
+        return transpiledCode;
+        */
 
         return "";
     }
 
-    /*
-    public void write() {
+    public void write(Path filePath, String contents) throws IOException {
+        Objects.requireNonNull(filePath, "File path cannot be null");
+        Objects.requireNonNull(contents, "File contents cannot be null");
+
+        Path parent = filePath.getParent();
+        if (parent != null) {
+            Files.createDirectories(parent);
+        }
+
+        Files.writeString(filePath, contents);
     }
-    */
+
+    public void write(Path filePath) throws IOException {
+        Objects.requireNonNull(filePath, "File path cannot be null");
+        String contents = transpile(LexType.CLexer);
+        write(filePath, contents);
+    }
+
+    public void write(String filename) throws IOException {
+        Objects.requireNonNull(filename, "Filename cannot be null");
+
+        if (filename.isBlank()) {
+            throw new IllegalArgumentException("Filename cannot be blank");
+        }
+        write(Path.of(filename));
+    }
 }
