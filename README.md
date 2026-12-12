@@ -66,7 +66,7 @@ public class UserController {
 
 ## Documentation
 
-The full documentation site (React + Vite) lives in [`docs-site/`](docs-site/) — build it with `npm install && npm run build`, deploy on Vercel. Diagrams: [`docs/UML.md`](docs/UML.md).
+The full documentation site (React + Vite + TypeScript) lives in [`docs-site/`](docs-site/) — build it with `pnpm install && pnpm run build`, deploy on Vercel. Diagrams: [`docs/UML.md`](docs/UML.md).
 
 ## License
 
