@@ -1,0 +1,18 @@
+(post)
+article(class: "post-card" data-id: post.id)
+    header(class: "post-head")
+        span(class: "post-author") ${post.author}
+        time(class: "post-time") ${post.time}
+    p(class: "post-body") ${post.body}
+    footer(class: "post-actions")
+        button(class: "vote like" data-id: post.id) "Like " ${post.likes}
+        button(class: "vote dislike" data-id: post.id) "Dislike " ${post.dislikes}
+        span(class: "post-meta") ${post.commentCount} comments
+        if post.mine
+            button(class: "btn btn-danger post-delete" data-id: post.id) "Delete"
+    div(class: "comments")
+        for comment in post.comments
+            Comment(comment)
+        form(method: "POST" action: post.commentAction class: "stack")
+            input(type: "text" name: "body" placeholder: "Write a comment..." required: "required")
+            button(class: "btn btn-secondary") "Comment"

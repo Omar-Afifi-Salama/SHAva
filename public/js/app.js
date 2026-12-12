@@ -1,23 +1,21 @@
-// Delete notes without a page reload: intercepts .note-delete buttons
-// and issues a DELETE request to /notes/:id (handled by NoteController.destroy).
+// SHAvaBook client glue: votes and post deletion via fetch() + JSON bodies.
 document.addEventListener("click", async (event) => {
-    const button = event.target.closest(".note-delete");
-    if (!button) return;
-
-    if (!confirm("Delete this note?")) return;
-
-    try {
-        const res = await fetch("/notes/" + button.dataset.id, {
-            method: "DELETE"
+    const vote = event.target.closest(".vote");
+    if (vote) {
+        const kind = vote.classList.contains("like") ? "like" : "dislike";
+        await fetch("/posts/" + vote.dataset.id + "/vote", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ vote: kind })
         });
+        location.reload();
+        return;
+    }
 
-        if (!res.ok) throw new Error("Request failed: " + res.status);
-
-        const card = button.closest(".note-card");
-        card.classList.add("note-deleting");
-        setTimeout(() => card.remove(), 300);
-    } catch (err) {
-        alert("Could not delete the note. Is the server still running?");
-        console.error(err);
+    const del = event.target.closest(".post-delete");
+    if (del) {
+        if (!confirm("Delete this post?")) return;
+        const res = await fetch("/posts/" + del.dataset.id, { method: "DELETE" });
+        if (res.ok) location.reload();
     }
 });

@@ -10,7 +10,8 @@ public abstract class Model<T extends Model<T>> {
         defaultDb = db;
     }
 
-    protected static Database db() {
+    /** The app-wide default database (raw-SQL escape hatch for demo/utility code). */
+    public static Database db() {
         if (defaultDb == null) {
             throw new DatabaseException(
                 "Database not initialized. Call Model.use(db) at startup.",

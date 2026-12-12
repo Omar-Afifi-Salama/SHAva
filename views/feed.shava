@@ -1,0 +1,26 @@
+---
+title: "SHAvaBook"
+css:
+    "/css/style.css"
+---
+
+header(class: "topbar")
+    span(class: "app-logo") "SHAva" span(class: "logo-sub") "Book"
+    div(class: "topbar-user")
+        span ${user}
+        form(method: "POST" action: "/logout")
+            button(class: "btn btn-ghost") "Log out"
+
+main(class: "container")
+    section(class: "panel")
+        h2 "What's on your mind?"
+        form(method: "POST" action: "/feed" class: "stack")
+            textarea(name: "body" rows: "3" placeholder: "Share something..." required: "required")
+            button(class: "btn btn-primary") "Post"
+
+    for post in posts
+        PostCard(post)
+
+    if posts
+    else
+        p(class: "empty-state") "No posts yet — be the first."

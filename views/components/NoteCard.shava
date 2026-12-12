@@ -1,7 +1,0 @@
-(note)
-article(class: "note-card" data-id: note.id)
-    h3 ${note.title}
-    p ${note.body}
-    footer
-        time ${note.createdAt}
-        button(class: "btn btn-danger note-delete" data-id: note.id) "Delete"

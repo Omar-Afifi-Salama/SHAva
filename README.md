@@ -77,21 +77,22 @@ git clone <your-repo-url> shava && cd shava
 http://localhost:3000
 ```
 
-Log in with the seeded demo user (**shady** / **password123**) or register a new account.
+Log in with a seeded demo user (**omar** / **password123** or **george** / **password123**) or register a new account.
 
 Try these flows from the demo:
 
 | URL | What it demonstrates |
 |---|---|
-| `GET /` | Welcome page; redirects to `/notes` when logged in |
+| `GET /` | Welcome page; redirects to `/feed` when logged in |
 | `GET /login` | Login page with a registration form |
 | `POST /login` | Session cookie auth; wrong credentials redirect back with an error banner |
 | `POST /register` | Creates a `User` through the model layer |
 | `POST /logout` | Destroys the session and expires the cookie |
-| `GET /notes` | `AuthFilter` + query builder → HTML note cards |
-| `POST /notes` | `note.save()` inserts with an auto-increment id |
-| `GET /notes/:id` | JSON endpoint, scoped to the logged-in user |
-| `DELETE /notes/:id` | Bulk delete via `Query.delete()`, triggered by `fetch()` in `app.js` |
+| `GET /feed` | `AuthFilter` + query builder → posts rendered by **`views/feed.shava`** with `PostCard`/`Comment` components |
+| `POST /feed` | `Mapper.bind` + `@Required` → `post.save()` inserts with an auto-increment id |
+| `POST /posts/:id/comments` | Form-bound `Comment` model |
+| `POST /posts/:id/vote` | JSON body via `req.jsonBody()`; toggleable like/dislike (like → dislike → off) |
+| `DELETE /posts/:id` | Cascading delete via `Query.delete()`, triggered by `fetch()` in `app.js` |
 | `GET /css/style.css` | Static file served from `public/` |
 
 ### 3. Build your own app
@@ -535,27 +536,27 @@ Pages (no param header) compile to static `.html` in `dist/`; components are onl
 
 ## Demo Application
 
-`src/main/java/com/demo` is a complete self-contained example: a notes app with login.
+`src/main/java/com/demo` is a complete self-contained example: **SHAvaBook**, a tiny Facebook-style feed — text posts, comments, toggleable like/dislike votes.
 
-- `Main.java` — creates the SQLite `Database`, calls `Model.use(db)`, creates the `users` and `notes` tables via `Schema`, seeds the demo user, and boots the server on port **3000**.
-- `models/User.java`, `models/Note.java` — model-layer classes (the M).
+- `Main.java` — creates the SQLite `Database`, calls `Model.use(db)`, creates the `users`, `posts`, `comments` and `votes` tables via `Schema`, seeds two demo users with a lively feed, and boots the server on port **3000**.
+- `models/User.java`, `Post.java`, `Comment.java`, `Vote.java`, `VoteTally.java` — model-layer classes (the M).
 - `auth/Session.java` — tiny in-memory session store: cookie token → user id.
 - `controllers/AuthController.java` — login, registration, logout (passwords are plain text **for demo purposes only**).
-- `controllers/NoteController.java` — every route is behind `AuthFilter`; notes are scoped to the logged-in user with `.where("userId", ...)`.
+- `controllers/FeedController.java` — the feed; every route is behind `AuthFilter`; builds view-model maps that `views/feed.shava` renders. Shows the raw-SQL escape hatch (`Model.db().query(...)` with a `RowMapper` lambda) for vote tallies.
+- `controllers/PostController.java` — comments, toggleable votes (JSON bodies via `req.jsonBody()`), cascading post deletion.
+- `utils/Logging.java` — Morgan-style colored request logger (`GET /feed 200 4.13 ms - 1.2kb`).
 - `util/Html.java` — HTML escaping + timestamp formatting helpers.
-- `filters/LoggingFilter.java` — request/response timing logger.
 - `filters/AuthFilter.java` — session guard; redirects to `/login`.
-- `public/` — stylesheet (`style.css`) and script (`app.js`: note deletion via `fetch`).
+- `views/feed.shava` + `views/components/PostCard.shava`, `Comment.shava` — the V in MVC (see [The View Layer](#the-view-layer-shava)).
+- `public/` — stylesheet (`style.css`) and script (`app.js`: votes and deletion via `fetch`).
 
 Console output looks like:
 
 ```
-Seeded demo user: shady / password123
+Seeded demo users: omar / password123, george / password123
 Server started on http://localhost:3000
---> [GET] /notes
-<-- [302] Completed in 1ms
---> [POST] /notes
-<-- [302] Completed in 12ms
+GET /feed 200 4 ms - 5.3kb
+POST /feed 302 6 ms - 0b
 ```
 
 ---
@@ -600,18 +601,21 @@ SHAva/
         │       ├── Filter.java         # middleware interface
         │       ├── FilterChain.java    # sequential filter execution → controller
         │       └── StaticFileHandler.java
-        └── com/demo/                   # ← example application: notes app with login
+        └── com/demo/                   # ← example application: SHAvaBook social feed
             ├── Main.java               # DB setup, Model.use, Schema, seed, server
             ├── auth/Session.java       # in-memory cookie sessions
-            ├── models/User.java        # @Table("users")
-            ├── models/Note.java        # @Table("notes")
-            ├── controllers/IndexController.java
-            ├── controllers/AuthController.java
-            ├── controllers/NoteController.java
-            ├── filters/LoggingFilter.java
+            ├── models/                 # User, Post, Comment, Vote, VoteTally
+            ├── controllers/            # Index, Auth, Feed, Post, Api controllers
+            ├── utils/Logging.java      # Morgan-style colored request logger
             ├── filters/AuthFilter.java
             └── util/Html.java
 ```
+
+---
+
+## License
+
+Apache License 2.0 — see [LICENSE](LICENSE). Copyright 2026 Omar Afifi and George Onsy.
 
 ---
 

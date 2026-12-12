@@ -1,9 +1,11 @@
 package com.demo.controllers;
 
 import com.demo.auth.Session;
+import com.demo.utils.Logging;
 import com.framework.annotations.http.Controller;
 import com.framework.annotations.http.Get;
 import com.framework.annotations.http.Post;
+import com.framework.annotations.http.Use;
 import com.framework.http.Request;
 import com.framework.http.Response;
 import com.framework.data.Mapper;
@@ -17,6 +19,7 @@ import java.util.Optional;
  * stored and compared as plain text, so do not copy this pattern.
  */
 @Controller("/")
+@Use(Logging.class)
 public class AuthController {
 
     @Get("/login")
@@ -29,12 +32,12 @@ public class AuthController {
         <head>
             <meta charset="UTF-8">
             <meta name="viewport" content="width=device-width, initial-scale=1.0">
-            <title>Login - SHAva Notes</title>
+            <title>Login - SHAvaBook</title>
             <link rel="stylesheet" href="/css/style.css">
         </head>
         <body class="auth-body">
             <main class="auth-card">
-                <h1 class="app-logo">SHAva<span>Notes</span></h1>
+                <h1 class="app-logo">SHAva<span>Book</span></h1>
 
                 %s
 

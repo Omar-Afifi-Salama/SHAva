@@ -5,8 +5,8 @@ import com.framework.annotations.data.Required;
 import com.framework.annotations.data.Table;
 import com.framework.data.Model;
 
-@Table("notes")
-public class Note extends Model<Note> {
+@Table("posts")
+public class Post extends Model<Post> {
 
     @Id
     private int id;
@@ -14,19 +14,11 @@ public class Note extends Model<Note> {
     private int userId;
 
     @Required
-    private String title;
-
     private String body;
+
     private String createdAt;
 
-    public Note() {}
-
-    public Note(int userId, String title, String body, String createdAt) {
-        this.userId = userId;
-        this.title = title;
-        this.body = body;
-        this.createdAt = createdAt;
-    }
+    public Post() {}
 
     public int getId() {
         return id;
@@ -38,14 +30,6 @@ public class Note extends Model<Note> {
 
     public void setUserId(int userId) {
         this.userId = userId;
-    }
-
-    public String getTitle() {
-        return title;
-    }
-
-    public void setTitle(String title) {
-        this.title = title;
     }
 
     public String getBody() {
