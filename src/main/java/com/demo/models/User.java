@@ -1,6 +1,7 @@
 package com.demo.models;
 
 import com.framework.annotations.data.Id;
+import com.framework.annotations.data.Required;
 import com.framework.annotations.data.Table;
 import com.framework.data.Model;
 
@@ -9,7 +10,11 @@ public class User extends Model<User> {
 
     @Id
     private int id;
+
+    @Required
     private String username;
+
+    @Required
     private String password;
 
     public User() {}

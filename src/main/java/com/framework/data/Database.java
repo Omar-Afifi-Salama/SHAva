@@ -8,12 +8,14 @@ import java.sql.Statement;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
-import java.util.function.Function;
 import javax.sql.DataSource;
 
 public class Database {
 
-    private static final ThreadLocal<Boolean> IN_TRANSACTION = ThreadLocal.withInitial(() -> false);
+    /** Maps one ResultSet row to a value (a model object, or e.g. a count). */
+    public interface RowMapper<T> {
+        T map(ResultSet rs) throws SQLException;
+    }
 
     private final DataSource dataSource;
 
@@ -72,7 +74,7 @@ public class Database {
     }
 
     public <T> List<T> query(String sql, Class<T> type, Object... params) {
-        return query(sql, AutoMapper.of(type), params);
+        return query(sql, rs -> Mapper.row(rs, type), params);
     }
 
     public <T> Optional<T> queryOne(String sql, RowMapper<T> mapper, Object... params) {
@@ -81,7 +83,7 @@ public class Database {
     }
 
     public <T> Optional<T> queryOne(String sql, Class<T> type, Object... params) {
-        return queryOne(sql, AutoMapper.of(type), params);
+        return queryOne(sql, rs -> Mapper.row(rs, type), params);
     }
 
     private void bindParams(PreparedStatement stmt, Object... params) throws SQLException {
@@ -114,32 +116,16 @@ public class Database {
     }
 
     private void insert(Object entity, EntityMeta meta) {
-        List<EntityMeta.ColumnField> fields = meta.regularFields();
-        StringBuilder cols = new StringBuilder();
-        StringBuilder placeholders = new StringBuilder();
-        List<Object> params = new ArrayList<>();
-
-        for (int i = 0; i < fields.size(); i++) {
-            EntityMeta.ColumnField col = fields.get(i);
-
-            if (i > 0) {
-                cols.append(", ");
-                placeholders.append(", ");
-            }
-
-            cols.append(col.columnName());
-            placeholders.append("?");
-            params.add(meta.getFieldValue(col, entity));
-        }
+        ColumnValues cv = columnValues(entity, meta);
 
         String sql = "INSERT INTO %s (%s) VALUES (%s)".formatted(
             meta.tableName(),
-            cols,
-            placeholders
+            String.join(", ", cv.columns()),
+            String.join(", ", java.util.Collections.nCopies(cv.columns().size(), "?"))
         );
 
         if (meta.isAutoIncrement()) {
-            long generatedId = insertAndReturnId(sql, params.toArray());
+            long generatedId = insertAndReturnId(sql, cv.values().toArray());
             Class<?> idType = meta.idField().field().getType();
 
             if (idType == int.class || idType == Integer.class) {
@@ -148,32 +134,41 @@ public class Database {
                 meta.setIdValue(entity, generatedId);
             }
         } else {
-            execute(sql, params.toArray());
+            execute(sql, cv.values().toArray());
         }
     }
 
     private void update(Object entity, EntityMeta meta, Object idValue) {
-        List<EntityMeta.ColumnField> fields = meta.regularFields();
-        StringBuilder setClause = new StringBuilder();
-        List<Object> params = new ArrayList<>();
+        ColumnValues cv = columnValues(entity, meta);
 
-        for (int i = 0; i < fields.size(); i++) {
-            EntityMeta.ColumnField col = fields.get(i);
-            if (i > 0) setClause.append(", ");
-            setClause.append(col.columnName()).append(" = ?");
-            params.add(meta.getFieldValue(col, entity));
-        }
+        List<String> assignments = cv.columns().stream().map(c -> c + " = ?").toList();
 
+        List<Object> params = new ArrayList<>(cv.values());
         params.add(idValue); // WHERE id = ?
 
         String sql = "UPDATE %s SET %s WHERE %s = ?".formatted(
             meta.tableName(),
-            setClause,
+            String.join(", ", assignments),
             meta.idField().columnName()
         );
 
         execute(sql, params.toArray());
     }
+
+    /** Column names + field values, shared by INSERT and UPDATE. */
+    private ColumnValues columnValues(Object entity, EntityMeta meta) {
+        List<String> columns = new ArrayList<>();
+        List<Object> values = new ArrayList<>();
+
+        for (EntityMeta.ColumnField col : meta.regularFields()) {
+            columns.add(col.columnName());
+            values.add(meta.getFieldValue(col, entity));
+        }
+
+        return new ColumnValues(columns, values);
+    }
+
+    private record ColumnValues(List<String> columns, List<Object> values) {}
 
     public boolean delete(Object entity) {
         EntityMeta meta = EntityMeta.of(entity.getClass());
@@ -204,40 +199,5 @@ public class Database {
 
     public <T> Query<T> from(Class<T> type) {
         return new Query<>(this, type);
-    }
-
-    // --- ACID ---
-    public <T> T transaction(Function<TxContext, T> work) {        if (IN_TRANSACTION.get()) {
-            throw new DatabaseException("Transactions do not nest", null);
-        }
-
-        try (Connection conn = dataSource.getConnection()) {
-            IN_TRANSACTION.set(true);
-            TxContext ctx = new TxContext(conn);
-
-            try {
-                T result = work.apply(ctx);
-                ctx.commit();
-                return result;
-            } catch (Exception e) {
-                ctx.rollback();
-
-                if (e instanceof RuntimeException re) throw re;
-
-                throw new DatabaseException("Transaction failed", e);
-            } finally {
-                IN_TRANSACTION.set(false);
-            }
-        } catch (SQLException e) {
-            throw new DatabaseException("Failed to connect to database", e);
-        }
-    }
-
-    public <T> void insertAll(List<T> entities) {
-        if (entities == null || entities.isEmpty()) return;
-        transaction(ctx -> {
-            ctx.insertAll(entities);
-            return null;
-        });
     }
 }

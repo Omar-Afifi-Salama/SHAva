@@ -1,9 +1,10 @@
 package com.framework.view;
 
 import java.io.IOException;
-import java.nio.file.Path;
 import java.nio.file.Files;
+import java.nio.file.Path;
 import java.nio.file.attribute.BasicFileAttributes;
+import java.util.Objects;
 
 enum BinaryUnit {
     B("B", 1L),
@@ -24,11 +25,17 @@ enum LexType {
     CLexer
 }
 
+/**
+ * Entry point of the .shava pipeline:
+ * source text -> Lexer (tokens) -> Parser -> Analyzer -> Emitter -> HTML.
+ * Only the lexing stage is implemented so far.
+ */
 public final class Transpiler {
+    private static final BinaryUnit MAX_FILE_SIZE_UNIT = BinaryUnit.MiB;
+    private static final int MAX_FILE_SIZE_AMOUNT = 16;
+    private static final long MAX_FILE_SIZE_BYTES = MAX_FILE_SIZE_AMOUNT * MAX_FILE_SIZE_UNIT.bytes;
+
     private final String sourceCode;
-    private static final BinaryUnit MAX_FILE_SIZE_UNIT = BinaryUnit.MiB; // get unit size as enum
-    private static final int MAX_FILE_SIZE_AMOUNT = 16; // get amount of above size
-    private static final long MAX_FILE_SIZE_BYTES = MAX_FILE_SIZE_AMOUNT * MAX_FILE_SIZE_UNIT.bytes; // get total size
 
     public Transpiler(String sourceCode) {
         this.sourceCode = Objects.requireNonNull(sourceCode, "Source code cannot be null");
@@ -36,7 +43,6 @@ public final class Transpiler {
 
     public static Transpiler fromFile(Path filePath) throws IOException {
         Objects.requireNonNull(filePath, "File path cannot be null");
-        Objects.requireNonNull(constructor, "Constructor cannot be null");
 
         Path absPath = filePath.toRealPath();
 
@@ -47,40 +53,34 @@ public final class Transpiler {
 
         long fileSize = attrs.size();
         if (fileSize > MAX_FILE_SIZE_BYTES) {
-            throw new IOException("File " + absPath + " exceeds maximum size limit of " + MAX_FILE_SIZE_AMOUNT + " " + MAX_FILE_SIZE_UNIT.label);
+            throw new IOException("File " + absPath + " exceeds maximum size limit of "
+                + MAX_FILE_SIZE_AMOUNT + " " + MAX_FILE_SIZE_UNIT.label);
         }
 
-        return Transpiler((Files.readString(absPath)));
+        return new Transpiler(Files.readString(absPath));
     }
 
     public static Transpiler fromFile(String filename) throws IOException {
         Objects.requireNonNull(filename, "Filename cannot be null");
-        Objects.requireNonNull(constructor, "Constructor cannot be null");
 
         if (filename.isBlank()) {
             throw new IllegalArgumentException("Filename cannot be blank");
         }
+
         return Transpiler.fromFile(Path.of(filename));
     }
 
     public String transpile(LexType type) {
         Objects.requireNonNull(type, "LexType cannot be null");
-        Lexer lexer;
 
-        if (type == LexType.CLexer) {
-            lexer = new CLexer(sourceCode);
+        if (type != LexType.CLexer) {
+            throw new IllegalArgumentException("Unsupported lexer type: " + type);
         }
 
-        return ""
-    }
+        Lexer lexer = new CLexer(sourceCode);
+        LexList tokens = lexer.lex();
 
-    /*
-    public void write() {
-    }
-    */
-}
-
-public class Main {
-    public static void main(String[] args) {
+        // TODO: Parser -> Analyzer -> Emitter stages produce the final HTML.
+        return "";
     }
 }

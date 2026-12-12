@@ -1,6 +1,7 @@
 package com.demo.models;
 
 import com.framework.annotations.data.Id;
+import com.framework.annotations.data.Required;
 import com.framework.annotations.data.Table;
 import com.framework.data.Model;
 
@@ -9,8 +10,12 @@ public class Note extends Model<Note> {
 
     @Id
     private int id;
+
     private int userId;
+
+    @Required
     private String title;
+
     private String body;
     private String createdAt;
 
@@ -31,6 +36,10 @@ public class Note extends Model<Note> {
         return userId;
     }
 
+    public void setUserId(int userId) {
+        this.userId = userId;
+    }
+
     public String getTitle() {
         return title;
     }
@@ -49,5 +58,9 @@ public class Note extends Model<Note> {
 
     public String getCreatedAt() {
         return createdAt;
+    }
+
+    public void setCreatedAt(String createdAt) {
+        this.createdAt = createdAt;
     }
 }

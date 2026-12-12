@@ -51,9 +51,10 @@ If you can compile Java, you can run a SHAva app.
 - **ActiveRecord-style models** — extend `Model<T>` and get `save()`, `delete()`, `find()`, and `query()` for free
 - **Convention over configuration** — `createdAt` maps to `created_at`, class `Note` maps to table `note`; override with `@Table` / `@Id` annotations
 - **Fluent query builder** — `where`, `whereIn`, `whereNull`, `orderBy`, `limit`/`offset`, with terminal `get()`, `first()`, `count()`, `exists()`, `delete()`
-- **Automatic row mapping** — `AutoMapper` hydrates objects from `ResultSet`s, including SQLite's `0/1` → boolean conversion
+- **Automatic row mapping** — `Mapper.row(...)` hydrates objects from `ResultSet`s, including SQLite's `0/1` → boolean conversion
 - **Schema builder** — define tables in Java (`t.string("title").notNull()`), no SQL migration files
 - **Injection-safe by design** — values are always bound via `PreparedStatement`; identifiers and operators are whitelisted/validated
+- **Form binding** — `Mapper.bind(...)` hydrates a model from form params, with `@Required` validation and `@Id` protection
 - **SQLite out of the box** — any JDBC `DataSource` works; the demo ships with `sqlite-jdbc`
 
 ---
@@ -75,7 +76,7 @@ git clone <your-repo-url> shava && cd shava
 http://localhost:3000
 ```
 
-Log in with the seeded demo user (**alice** / **password123**) or register a new account.
+Log in with the seeded demo user (**shady** / **password123**) or register a new account.
 
 Try these flows from the demo:
 
@@ -329,10 +330,10 @@ The model layer (`com.framework.data`) is a mini-ORM: you write plain Java class
 |---|---|
 | `Model<T>` | Base class; static + instance convenience methods |
 | `EntityMeta` | Cached reflection metadata per model class (table name, id, columns) |
-| `AutoMapper` | Turns `ResultSet` rows into model objects |
+| `Mapper` | Turns data into model objects: `row()` (ResultSet → object), `bind()` (form params → object, `@Required`) |
 | `Query<T>` | Fluent query builder |
 | `Database` | JDBC wrapper: execute, insert, query, plus ORM operations |
-| `Schema` / `TableBuilder` / `Column` | Fluent `CREATE TABLE` builder |
+| `Schema` (+ nested `TableBuilder`, `Column`) | Fluent `CREATE TABLE` builder |
 | `NamingUtils` | `camelCase` → `snake_case` conversion + identifier validation |
 | `@Table`, `@Id` | Optional annotations (`com.framework.annotations.data`) |
 
@@ -345,7 +346,7 @@ Controller
 Query / Model ──► Database ──► JDBC DataSource (SQLite)
    │                                 │  PreparedStatement + ResultSet
    ▼                                 ▼
-EntityMeta (cached reflection)   AutoMapper (row → object)
+EntityMeta (cached reflection)   Mapper (row → object)
 ```
 
 #### Defining a Model
@@ -365,7 +366,7 @@ public class Note extends Model<Note> {
     private String body;
     private String createdAt;
 
-    public Note() {}                // required: used by AutoMapper to hydrate rows
+    public Note() {}                // required: used by Mapper to hydrate rows
 }
 ```
 
@@ -412,7 +413,24 @@ boolean exists       = Model.query(Note.class).where("username", "alice").exists
 int rowsDeleted      = Model.query(Note.class).where("archived", true).delete();
 ```
 
-Supported operators: `=`, `!=`, `<>`, `<`, `<=`, `>`, `>=`, `LIKE`, `ILIKE` (anything else throws). Column names are snake-cased and validated against `^[a-zA-Z_][a-zA-Z0-9_]*$`, so identifiers cannot be used for SQL injection; values are always bound as `?` parameters.
+Supported operators: `=`, `!=`, `<>`, `<`, `<=`, `>`, `>=`, `LIKE` (anything else throws). Column names are snake-cased and validated against `^[a-zA-Z_][a-zA-Z0-9_]*$`, so identifiers cannot be used for SQL injection; values are always bound as `?` parameters.
+
+#### Form Binding with Mapper
+
+`Mapper.bind(...)` takes a map of form params (e.g. `req.getBodyParams()`) and hydrates a model instance. Field names are snake-cased the same way, so a `<input name="title">` fills the `title` field automatically.
+
+```java
+try {
+    Note note = Mapper.bind(Note.class, req.getBodyParams()); // @Required fields are validated
+    note.save();
+} catch (Mapper.BindException e) {
+    return Response.redirect("/notes"); // missing/blank required field or bad number format
+}
+```
+
+- Fields annotated `@Required` throw `Mapper.BindException` when the param is missing or blank.
+- Values are coerced to the field type (`String`, `int`, `long`, `double`, `boolean`); unparseable values throw `Mapper.BindException`.
+- `@Id` fields are never bound from a form — the primary key can't be injected from request data.
 
 #### The Schema Builder
 
@@ -451,7 +469,7 @@ Optional<Note> one = db.queryOne("SELECT * FROM notes WHERE id = ?", Note.class,
 long newId = db.insertAndReturnId("INSERT INTO notes (title) VALUES (?)", "Auto id");
 ```
 
-`RowMapper<T>` is the functional interface (`T map(ResultSet rs)`) used by `query`; `AutoMapper` is the automatic implementation and is used whenever you pass a `Class<T>` instead.
+`Database.RowMapper<T>` is the functional interface (`T map(ResultSet rs)`) used by `query`; when you pass a `Class<T>` instead, rows are hydrated automatically via `Mapper.row(...)`.
 
 All `SQLException`s are wrapped into an unchecked `DatabaseException` with the offending SQL attached, and connections are opened/closed per call via try-with-resources — `Database` never holds a connection.
 
@@ -487,7 +505,7 @@ Any `javax.sql.DataSource` works (HikariCP, pgJDBC, MySQL...) — the layer is w
 Console output looks like:
 
 ```
-Seeded demo user: alice / password123
+Seeded demo user: shady / password123
 Server started on http://localhost:3000
 --> [GET] /notes
 <-- [302] Completed in 1ms
@@ -522,11 +540,9 @@ SHAva/
         │   │   ├── Query.java          # fluent query builder
         │   │   ├── Database.java       # JDBC wrapper + ORM operations
         │   │   ├── EntityMeta.java     # cached per-class reflection metadata
-        │   │   ├── AutoMapper.java     # ResultSet → object hydration
-        │   │   ├── RowMapper.java      # row-mapping functional interface
-        │   │   ├── Schema.java         # CREATE TABLE builder
-        │   │   ├── TableBuilder.java   # per-table column definitions
-        │   │   ├── Column.java         # single column definition
+        │   │   ├── Mapper.java         # rows/form params → objects (+ BindException)
+        │   │   ├── SaveHook.java       # optional beforeSave/afterSave callbacks
+        │   │   ├── Schema.java         # CREATE TABLE builder (+ Column, TableBuilder)
         │   │   ├── NamingUtils.java    # camelCase→snake_case + identifier checks
         │   │   └── DatabaseException.java
         │   ├── http/
@@ -579,7 +595,7 @@ SHAva/
    │ Model layer      │  com.framework.data
    │ Query · Database │  SQL generation + binding
    │ EntityMeta cache │  reflection metadata (once per class)
-   │ AutoMapper       │  ResultSet rows → model objects
+   │ Mapper          │  ResultSet rows → model objects
    └────────┬─────────┘
             │ JDBC
    ┌────────▼─────────┐
@@ -590,7 +606,7 @@ SHAva/
 - **Server** is intentionally the only class touching `com.sun.net.httpserver`; everything else is plain Java, which keeps the core testable and portable.
 - **RouteRegistry** owns registration and dispatch; **Route** is an immutable record of a single endpoint; **FilterChain** is created fresh per request so filter state (its position index) is request-specific.
 - **StaticFileHandler** is deliberately a fallback — explicit annotated routes always win over files.
-- **The model layer is metadata-driven**: `EntityMeta` and `AutoMapper` scan each model class once and cache the result in a `ConcurrentHashMap`, so per-query reflection cost is amortized to almost nothing.
+- **The model layer is metadata-driven**: `EntityMeta` scans each model class once and caches the result in a `ConcurrentHashMap`; `Mapper` reuses that same metadata for hydration and form binding, so per-query reflection cost is amortized to almost nothing.
 - **`Database` borrows a connection per call** and always closes it; the layer holds no connection state, which makes it safe for the server's thread pool.
 
 ## Design Principles
@@ -608,7 +624,7 @@ SHAva/
 
 - [x] Static asset serving from `public/`
 - [x] `@Put`, `@Delete`, `@Patch`, `@Options` routing
-- [x] Model layer: `Model`, `Query`, `Database`, `AutoMapper`, `EntityMeta`
+- [x] Model layer: `Model`, `Query`, `Database`, `Mapper`, `EntityMeta`
 - [x] Schema builder (`Schema` / `TableBuilder` / `Column`)
 - [x] SQLite support (`sqlite-jdbc`) + demo app with login
 - [x] Cookie-based sessions (in-memory, demo-level)

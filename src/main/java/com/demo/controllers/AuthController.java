@@ -6,6 +6,8 @@ import com.framework.annotations.http.Get;
 import com.framework.annotations.http.Post;
 import com.framework.http.Request;
 import com.framework.http.Response;
+import com.framework.data.Mapper;
+import com.framework.data.Mapper.BindException;
 import com.framework.data.Model;
 import com.demo.models.User;
 import java.util.Optional;
@@ -78,21 +80,21 @@ public class AuthController {
 
     @Post("/register")
     public Response register(Request req) {
-        String username = req.getBodyParam("username");
-        String password = req.getBodyParam("password");
-
-        boolean valid = username != null && !username.isBlank()
-            && password != null && !password.isBlank();
+        User user;
+        try {
+            user = Mapper.bind(User.class, req.getBodyParams());
+        } catch (BindException e) {
+            return Response.redirect("/login?error=1"); // missing username/password
+        }
 
         boolean taken = Model.query(User.class)
-            .where("username", username)
+            .where("username", user.getUsername())
             .exists();
 
-        if (!valid || taken) {
+        if (taken) {
             return Response.redirect("/login?error=1");
         }
 
-        User user = new User(username, password);
         user.save();
 
         String token = Session.start(user.getId());

@@ -9,7 +9,7 @@ abstract class Lexer {
     protected final int codeLength;
 
     protected final List<Token> tokens = new ArrayList<>();
-    protected final ErrorList<LexError> errors = new ArrayList<>();
+    protected final List<LexError> errors = new ArrayList<>();
     protected int start = 0, current = 0, line = 1;
 
     protected Lexer(String sourceCode) {
@@ -18,7 +18,6 @@ abstract class Lexer {
     }
 
     protected void addToken(TokenType type, String literal) {
-        String text = sourceCode.substring(start, current);
         tokens.add(new Token(type, literal, line));
     }
 

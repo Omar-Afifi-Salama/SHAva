@@ -9,6 +9,10 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
+/**
+ * The single per-class reflection cache: reads a model's table name, @Id and
+ * columns once, then serves Database, Query, AutoMapper and FormMapper.
+ */
 public class EntityMeta {
 
     public record ColumnField(Field field, String columnName) {}
@@ -93,29 +97,41 @@ public class EntityMeta {
         return regularFields;
     }
 
+    /** All column fields: the @Id first, then the regular columns. */
+    public List<ColumnField> allFields() {
+        List<ColumnField> all = new ArrayList<>();
+        all.add(idField);
+        all.addAll(regularFields);
+        return all;
+    }
+
     // --- Methods ---
 
     public Object getIdValue(Object entity) {
-        try {
-            return idField.field().get(entity);
-        } catch (IllegalAccessException e) {
-            throw new DatabaseException("Failed to read @Id field", e);
-        }
+        return read(idField.field(), entity);
     }
 
     public void setIdValue(Object entity, Object value) {
-        try {
-            idField.field().set(entity, value);
-        } catch (IllegalAccessException e) {
-            throw new DatabaseException("Failed to write @Id field", e);
-        }
+        write(idField.field(), entity, value);
     }
 
     public Object getFieldValue(ColumnField col, Object entity) {
+        return read(col.field(), entity);
+    }
+
+    private Object read(Field field, Object entity) {
         try {
-            return col.field().get(entity);
+            return field.get(entity);
         } catch (IllegalAccessException e) {
-            throw new DatabaseException("Failed to read field: " + col.columnName(), e);
+            throw new DatabaseException("Failed to read field: " + field.getName(), e);
+        }
+    }
+
+    private void write(Field field, Object entity, Object value) {
+        try {
+            field.set(entity, value);
+        } catch (IllegalAccessException e) {
+            throw new DatabaseException("Failed to write field: " + field.getName(), e);
         }
     }
 }

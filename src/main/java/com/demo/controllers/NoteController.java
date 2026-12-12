@@ -11,6 +11,8 @@ import com.framework.annotations.http.Delete;
 import com.framework.annotations.http.Get;
 import com.framework.annotations.http.Post;
 import com.framework.annotations.http.Use;
+import com.framework.data.Mapper;
+import com.framework.data.Mapper.BindException;
 import com.framework.data.Model;
 import com.framework.data.Query;
 import com.framework.http.Request;
@@ -37,18 +39,20 @@ public class NoteController {
 
     @Post("/")
     public Response create(Request req) {
-        String title = req.getBodyParam("title");
-        String body = req.getBodyParam("body");
-        if (title == null || title.isBlank()) {
-            return Response.redirect("/notes");
+        Note note;
+        try {
+            note = Mapper.bind(Note.class, req.getBodyParams());
+        } catch (BindException e) {
+            return Response.redirect("/notes"); // missing/blank required title
         }
 
-        Note note = new Note(
-            Session.userId(req),
-            title.trim(),
-            body != null ? body.trim() : "",
-            LocalDateTime.now().toString()
-        );
+        note.setTitle(note.getTitle().trim());
+        if (note.getBody() != null) {
+            note.setBody(note.getBody().trim());
+        }
+        // ownership and timestamps come from the server, never from the form
+        note.setUserId(Session.userId(req));
+        note.setCreatedAt(LocalDateTime.now().toString());
         note.save();
 
         return Response.redirect("/notes");

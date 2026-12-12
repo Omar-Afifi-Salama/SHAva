@@ -126,20 +126,16 @@ public class Query<T> {
     // --- Terminals ---
 
     public List<T> get() {
-        String sql = compileSelect();
-        return db.query(sql, type, params.toArray());
+        return db.query(selectSql(), type, params.toArray());
     }
 
     public Optional<T> first() {
         this.limitValue = 1;
-        return db.queryOne(compileSelect(), type, params.toArray());
+        return db.queryOne(selectSql(), type, params.toArray());
     }
 
     public long count() {
-        StringBuilder sql = new StringBuilder("SELECT COUNT(*) FROM ").append(meta.tableName());
-        appendWhere(sql);
-
-        return db.queryOne(sql.toString(), rs -> rs.getLong(1), params.toArray()).orElse(0L);
+        return db.queryOne(whereSql("SELECT COUNT(*) FROM " + meta.tableName()), rs -> rs.getLong(1), params.toArray()).orElse(0L);
     }
 
     public boolean exists() {
@@ -147,15 +143,12 @@ public class Query<T> {
     }
 
     public boolean delete() {
-        StringBuilder sql = new StringBuilder("DELETE FROM ").append(meta.tableName());
-        appendWhere(sql);
-
-        return db.execute(sql.toString(), params.toArray()) > 0;
+        return db.execute(whereSql("DELETE FROM " + meta.tableName()), params.toArray()) > 0;
     }
 
     // --- Private Helper Methods ---
 
-    private String compileSelect() {
+    private String selectSql() {
         StringBuilder sql = new StringBuilder("SELECT ")
             .append(selectColumns)
             .append(" FROM ")
@@ -172,6 +165,13 @@ public class Query<T> {
         if (offsetValue != null) {
             sql.append(" OFFSET ").append(offsetValue);
         }
+        return sql.toString();
+    }
+
+    /** Appends the shared WHERE clause to a statement prefix (COUNT, DELETE). */
+    private String whereSql(String prefix) {
+        StringBuilder sql = new StringBuilder(prefix);
+        appendWhere(sql);
         return sql.toString();
     }
 
