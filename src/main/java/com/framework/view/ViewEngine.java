@@ -7,8 +7,9 @@ import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * Renders .shava files from a views directory, resolving Capitalized component
- * calls against a components directory (default: <views>/components).
+ * The .shava pipeline: file -> Lexer -> Parser -> Compilation -> Emitter -> HTML.
+ * Renders views from a views directory, resolving Capitalized component calls
+ * against a components directory (default: <views>/components).
  */
 public class ViewEngine {
 
@@ -34,8 +35,7 @@ public class ViewEngine {
 
     /** Compiles and renders one view file (e.g. "notes.shava") with the given context. */
     public String render(String viewName, Map<String, Object> context) {
-        Compilation page = compileOrThrow(viewsDir.resolve(viewName));
-        return render(page, context);
+        return render(compile(viewsDir.resolve(viewName)), context);
     }
 
     /** Renders an already-compiled page (also used by the build tool). */
@@ -43,28 +43,29 @@ public class ViewEngine {
         return new Emitter(this::component).renderPage(page, context);
     }
 
-    /** Compiles a file; all errors are collected and reported together. */
-    public Compilation compileOrThrow(Path file) {
-        Compilation compilation = compile(file);
-        if (!compilation.errors().isEmpty()) {
-            throw new ShavaCompileException(compilation.errors().report());
-        }
-        return compilation;
-    }
-
-    private Compilation compile(Path file) {
+    /** Lex + parse one file; all collected errors are reported together (throws). */
+    public Compilation compile(Path file) {
+        String source;
         try {
-            Transpiler transpiler = Transpiler.fromFile(file);
-            return transpiler.compile();
+            source = Files.readString(file.toRealPath());
         } catch (IOException e) {
             throw new ShavaCompileException(file + ": cannot read view file (" + e.getMessage() + ")");
         }
+
+        ErrorList errors = new ErrorList(file.toString(), source);
+        LexList tokens = new Lexer(source, errors).lex();
+        Compilation compilation = new Parser(tokens.tokens(), errors).parse();
+
+        if (!compilation.errors().isEmpty()) {
+            throw new ShavaCompileException(errors.report());
+        }
+        return compilation;
     }
 
     private Compilation component(String name) {
         return componentCache.computeIfAbsent(name, n -> {
             Path file = componentsDir.resolve(n + ".shava");
-            Compilation compilation = compileOrThrow(file);
+            Compilation compilation = compile(file);
             if (!compilation.isComponent()) {
                 throw new ShavaCompileException(file + ": components must declare a (param, ...) header");
             }

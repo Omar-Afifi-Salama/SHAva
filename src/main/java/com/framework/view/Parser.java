@@ -51,16 +51,20 @@ final class Parser {
             skipNewlines();
             if (check(TokenType.DEDENT) || check(TokenType.EOF)) continue;
 
+            if (check(TokenType.FRONT_MATTER)) {
+                parseFrontMatter(); // page config, not body content
+                continue;
+            }
+
             nodes.add(parseNode());
         }
 
         return nodes;
     }
 
-    /** One line = one statement: front matter, control flow, element chain, or text. */
+    /** One line = one statement: control flow, element chain, or text. */
     private Node parseNode() {
         return switch (peek().type()) {
-            case FRONT_MATTER -> parseFrontMatter();
             case IF -> parseIf();
             case FOR -> parseFor();
             case IDENTIFIER -> parseCallLine();
@@ -80,15 +84,13 @@ final class Parser {
         };
     }
 
-    private Node parseFrontMatter() {
+    private void parseFrontMatter() {
         Token raw = next();
         if (frontMatter != null) {
             errors.add(raw.line(), raw.col(), "Duplicate front matter block");
+            return;
         }
-        FrontMatter parsed = FrontMatter.parse(raw.literal(), errors);
-
-        if (frontMatter == null) frontMatter = parsed;
-        return new TextNode(""); // front matter is page config, not body content
+        frontMatter = FrontMatter.parse(raw.literal(), errors);
     }
 
     private Node parseIf() {

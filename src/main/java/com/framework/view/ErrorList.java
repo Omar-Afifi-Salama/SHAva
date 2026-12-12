@@ -23,10 +23,6 @@ public final class ErrorList {
         errors.add(new LexError(line, col, message));
     }
 
-    public void addAll(ErrorList other) {
-        errors.addAll(other.all());
-    }
-
     public boolean isEmpty() {
         return errors.isEmpty();
     }

@@ -24,6 +24,10 @@ public final class Lexer {
     private int startCol = 1;  // column where the current token starts
     private boolean atLineStart = true;
 
+    // front-matter capture state (--- block)
+    private boolean capturingFrontMatter = false;
+    private final StringBuilder frontMatter = new StringBuilder();
+
     public Lexer(String sourceCode, ErrorList errors) {
         this.sourceCode = sourceCode;
         this.codeLength = sourceCode.length();
@@ -31,62 +35,12 @@ public final class Lexer {
     }
 
     public LexList lex() {
-        boolean capturingFrontMatter = false;
-        StringBuilder frontMatter = new StringBuilder();
-
         while (!done()) {
             if (atLineStart) {
-                // measure indentation
-                int width = 0;
-                while (peek() == ' ' || peek() == '\t') {
-                    width += indentWidth(peek());
-                    advance();
-                }
-
-                // blank line: skip entirely
-                if (peek() == '\n') {
-                    advance();
-                    continue;
-                }
-
-                // comment line: skip entirely (no indent impact)
-                if (peek() == '#') {
-                    while (!done() && peek() != '\n') advance();
-                    continue;
-                }
-
-                if (capturingFrontMatter) {
-                    if (isFrontMatterDelimiter()) {
-                        consumeFrontMatterDelimiter();
-                        capturingFrontMatter = false;
-                        addToken(TokenType.FRONT_MATTER, frontMatter.toString());
-                        atLineStart = true;
-                        continue;
-                    }
-                    // front-matter content line: keep raw text
-                    while (!done() && peek() != '\n') {
-                        frontMatter.append(advance());
-                    }
-                    frontMatter.append('\n');
-                    continue;
-                }
-
-                if (isFrontMatterDelimiter()) {
-                    consumeFrontMatterDelimiter();
-                    capturingFrontMatter = true;
-                    frontMatter = new StringBuilder();
-                    atLineStart = true;
-                    continue;
-                }
-
-                // real content line: emit NEWLINE + INDENT/DEDENT structure tokens
-                addToken(TokenType.NEWLINE, null);
-                updateIndents(width);
-                atLineStart = false;
-                continue;
+                handleLineStart();
+            } else {
+                scanToken();
             }
-
-            scanToken();
         }
 
         if (capturingFrontMatter) {
@@ -99,6 +53,86 @@ public final class Lexer {
         }
         addToken(TokenType.EOF, null);
         return new LexList(tokens);
+    }
+
+    // --- Line starts: indentation, blank/comment lines, front matter ---
+
+    private void handleLineStart() {
+        int width = 0;
+        while (peek() == ' ' || peek() == '\t') {
+            width += indentWidth(peek());
+            advance();
+        }
+
+        if (peek() == '\n') { // blank line: skip entirely
+            advance();
+            return;
+        }
+        if (peek() == '#') { // comment line: skip entirely (no indent impact)
+            skipRestOfLine();
+            return;
+        }
+
+        if (capturingFrontMatter) {
+            if (isFrontMatterDelimiter()) {
+                consumeFrontMatterDelimiter();
+                capturingFrontMatter = false;
+                addToken(TokenType.FRONT_MATTER, frontMatter.toString());
+            } else {
+                appendFrontMatterLine();
+            }
+            return;
+        }
+
+        if (isFrontMatterDelimiter()) {
+            consumeFrontMatterDelimiter();
+            capturingFrontMatter = true;
+            frontMatter.setLength(0);
+            return;
+        }
+
+        // real content line: emit NEWLINE + INDENT/DEDENT structure tokens
+        addToken(TokenType.NEWLINE, null);
+        updateIndents(width);
+        atLineStart = false;
+    }
+
+    private void appendFrontMatterLine() {
+        while (!done() && peek() != '\n') {
+            frontMatter.append(advance());
+        }
+        frontMatter.append('\n');
+    }
+
+    private void consumeFrontMatterDelimiter() {
+        advance();
+        advance();
+        advance();
+        skipRestOfLine();
+    }
+
+    private boolean isFrontMatterDelimiter() {
+        return peek() == '-' && current + 2 < codeLength
+            && sourceCode.charAt(current + 1) == '-'
+            && sourceCode.charAt(current + 2) == '-';
+    }
+
+    private void updateIndents(int width) {
+        int last = indents.getLast();
+
+        if (width > last) {
+            indents.add(width);
+            addToken(TokenType.INDENT, null);
+        } else if (width < last) {
+            while (indents.getLast() > width) {
+                indents.removeLast();
+                addToken(TokenType.DEDENT, null);
+            }
+            if (indents.getLast() != width) {
+                error("Indentation does not match any outer level");
+                indents.add(width);
+            }
+        }
     }
 
     // --- Token scanning (mid-line) ---
@@ -129,9 +163,7 @@ public final class Lexer {
                 }
             }
 
-            case '#' -> { // inline comment: skip to end of line
-                while (!done() && peek() != '\n') advance();
-            }
+            case '#' -> skipRestOfLine(); // inline comment
 
             case '-' -> error("Unexpected '-' (--- is only valid as a front-matter delimiter)");
 
@@ -224,45 +256,6 @@ public final class Lexer {
         }
     }
 
-    // --- Front matter ---
-
-    private void consumeFrontMatterDelimiter() {
-        advance();
-        advance();
-        advance();
-        while (!done() && peek() != '\n') advance();
-    }
-
-    private boolean isFrontMatterDelimiter() {
-        return peek() == '-' && current + 2 < codeLength
-            && sourceCode.charAt(current + 1) == '-'
-            && sourceCode.charAt(current + 2) == '-';
-    }
-
-    // --- Indentation ---
-
-    private void updateIndents(int width) {
-        int last = indents.getLast();
-
-        if (width > last) {
-            indents.add(width);
-            addToken(TokenType.INDENT, null);
-        } else if (width < last) {
-            while (indents.getLast() > width) {
-                indents.removeLast();
-                addToken(TokenType.DEDENT, null);
-            }
-            if (indents.getLast() != width) {
-                error("Indentation does not match any outer level");
-                indents.add(width);
-            }
-        }
-    }
-
-    private int indentWidth(char c) {
-        return c == '\t' ? 4 : 1;
-    }
-
     // --- Position helpers ---
 
     private boolean done() {
@@ -290,6 +283,10 @@ public final class Lexer {
         return true;
     }
 
+    private void skipRestOfLine() {
+        while (!done() && peek() != '\n') advance();
+    }
+
     private void startToken() {
         start = current;
         startCol = col;
@@ -301,5 +298,9 @@ public final class Lexer {
 
     private void error(String message) {
         errors.add(line, startCol, message);
+    }
+
+    private int indentWidth(char c) {
+        return c == '\t' ? 4 : 1;
     }
 }

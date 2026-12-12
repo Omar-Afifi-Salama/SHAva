@@ -38,11 +38,13 @@ public final class ShavaBuild {
         try (Stream<Path> files = Files.walk(viewsDir)) {
             for (Path file : files.filter(ShavaBuild::isPage).toList()) {
                 try {
-                    Compilation page = engine.compileOrThrow(file);
+                    Compilation page = engine.compile(file);
                     if (page.isComponent()) continue; // components are only pulled in by pages
 
                     Path relative = viewsDir.relativize(file);
-                    Path target = outDir.resolve(relative.toString().replaceAll("\\.shava$", ".html"));
+                    Path target = outDir.resolve(
+                        relative.toString().replaceAll("\\.shava$", ".html")
+                    );
                     Files.createDirectories(target.getParent());
                     Files.writeString(target, engine.render(page, null));
                     pages++;
@@ -62,22 +64,29 @@ public final class ShavaBuild {
     }
 
     private static boolean isPage(Path path) {
-        String name = path.toString();
-        return name.endsWith(".shava") && !name.contains("components");
+        if (!path.toString().endsWith(".shava")) return false;
+        for (Path part : path) { // any directory segment named "components" holds components
+            if (part.toString().equals("components")) return false;
+        }
+        return true;
     }
 
     private static void banner() {
         String yellow = "\u001B[38;5;228m";
         String reset = "\u001B[0m";
 
-        System.out.println(yellow + """
+        System.out.println(
+            yellow +
+                """
                   ██████╗ ██╗  ██╗ █████╗ ██╗   ██╗ █████╗
                  ██╔═════╝██║  ██║██╔══██╗██║   ██║██╔══██╗
                  ███████╗ ███████║███████║██║   ██║███████║
-                 ╚════██║██╔══██║██╔══██║╚██╗ ██╔╝██╔══██║
-                 ██████╔╝██║  ██║██║  ██║ ╚████╔╝ ██║  ██║
-                 ╚═════╝ ╚═╝  ╚═╝╚═╝  ╚═╝  ╚═══╝  ╚═╝  ╚═╝
-                """ + reset
-                + "  .shava -> static html, like React + Vite\n");
+                 ╚════██║ ██╔══██║██╔══██║╚██╗ ██╔╝██╔══██║
+                 ██████╔╝ ██║  ██║██║  ██║ ╚████╔╝ ██║  ██║
+                 ╚═════╝  ╚═╝  ╚═╝╚═╝  ╚═╝  ╚═══╝  ╚═╝  ╚═╝
+                """ +
+                reset +
+                "  .shava -> static html, like React + Vite\n"
+        );
     }
 }
