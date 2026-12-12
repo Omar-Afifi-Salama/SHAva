@@ -1,0 +1,31 @@
+---
+title: "My Notes - SHAva Notes"
+css:
+    "/css/style.css"
+---
+
+header(class: "topbar")
+    span(class: "app-logo") "SHAva" span(class: "logo-sub") "Notes"
+    div(class: "topbar-user")
+        span ${user}
+        form(method: "POST" action: "/logout")
+            button(class: "btn btn-ghost") "Log out"
+
+main(class: "container")
+    section(class: "panel")
+        h2 "New note"
+        form(method: "POST" action: "/notes" class: "stack")
+            input(type: "text" name: "title" placeholder: "Title" required: "required")
+            textarea(name: "body" rows: "3" placeholder: "Write something...")
+            button(class: "btn btn-primary") "Save note"
+
+    h2(class: "section-title") "My notes"
+    div(class: "note-grid")
+        for note in notes
+            NoteCard(note)
+
+    if notes
+    else
+        p(class: "empty-state") "No notes yet — create your first one above."
+
+script(src: "/js/app.js")

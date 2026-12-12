@@ -5,7 +5,6 @@ import com.demo.filters.AuthFilter;
 import com.demo.filters.LoggingFilter;
 import com.demo.models.Note;
 import com.demo.models.User;
-import com.demo.util.Html;
 import com.framework.annotations.http.Controller;
 import com.framework.annotations.http.Delete;
 import com.framework.annotations.http.Get;
@@ -34,8 +33,12 @@ public class NoteController {
     public Response index(Request req) {
         int userId = Session.userId(req);
         List<Note> notes = Model.query(Note.class).where("userId", userId).orderByDesc("id").get();
+        String username = Model.find(User.class, userId)
+            .map(User::getUsername)
+            .orElse("unknown");
 
-        return Response.html(renderNotesPage(req, notes));
+        // the V in MVC: the page is views/notes.shava, the model is the context
+        return Response.shava("notes.shava", Map.of("notes", notes, "user", username));
     }
 
     @Post("/")
@@ -86,83 +89,6 @@ public class NoteController {
             return Response.error(404, "Note not found");
         }
         return Response.json(Map.of("status", "deleted"));
-    }
-
-    // --- Rendering ---
-
-    private String renderNotesPage(Request req, List<Note> notes) {
-        StringBuilder cards = new StringBuilder();
-        for (Note note : notes) {
-            cards.append(
-                """
-                <article class="note-card" data-id="%d">
-                    <h3>%s</h3>
-                    <p>%s</p>
-                    <footer>
-                        <time>%s</time>
-                        <button class="btn btn-danger note-delete" data-id="%d">Delete</button>
-                    </footer>
-                </article>
-                """.formatted(
-                    note.getId(),
-                    Html.escape(note.getTitle()),
-                    Html.escape(note.getBody()),
-                    Html.escape(Html.formatDate(note.getCreatedAt())),
-                    note.getId()
-                )
-            );
-        }
-
-        String username = Model.find(User.class, Session.userId(req))
-            .map(User::getUsername)
-            .orElse("unknown");
-
-        return """
-        <!DOCTYPE html>
-        <html lang="en">
-        <head>
-            <meta charset="UTF-8">
-            <meta name="viewport" content="width=device-width, initial-scale=1.0">
-            <title>My Notes - SHAva Notes</title>
-            <link rel="stylesheet" href="/css/style.css">
-        </head>
-        <body>
-            <header class="topbar">
-                <span class="app-logo">SHAva<span>Notes</span></span>
-                <div class="topbar-user">
-                    <span>%s</span>
-                    <form method="POST" action="/logout">
-                        <button type="submit" class="btn btn-ghost">Log out</button>
-                    </form>
-                </div>
-            </header>
-
-            <main class="container">
-                <section class="panel">
-                    <h2>New note</h2>
-                    <form method="POST" action="/notes" class="stack">
-                        <input type="text" name="title" placeholder="Title" required>
-                        <textarea name="body" rows="3" placeholder="Write something..."></textarea>
-                        <button type="submit" class="btn btn-primary">Save note</button>
-                    </form>
-                </section>
-
-                <h2 class="section-title">My notes</h2>
-                <div class="note-grid">
-                    %s
-                </div>
-                %s
-            </main>
-            <script src="/js/app.js"></script>
-        </body>
-        </html>
-        """.formatted(
-            Html.escape(username),
-            cards.toString(),
-            notes.isEmpty()
-                ? "<p class='empty-state'>No notes yet — create your first one above.</p>"
-                : ""
-        );
     }
 
     // --- Helpers ---

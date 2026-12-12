@@ -4,6 +4,8 @@ import java.nio.charset.StandardCharsets;
 import java.util.HashMap;
 import java.util.Map;
 
+import com.framework.view.ShavaCompileException;
+import com.framework.view.ViewEngine;
 import com.google.gson.Gson;
 
 public class Response {
@@ -117,6 +119,20 @@ public class Response {
 
     public static Response redirect(String url) {
         return new Response().setStatusCode(302).setHeader("Location", url);
+    }
+
+    /** Renders a .shava template; compile errors become a 500 page listing ALL of them. */
+    public static Response shava(String viewName, Map<String, Object> context) {
+        try {
+            return html(ViewEngine.withDefaults().render(viewName, context));
+        } catch (ShavaCompileException e) {
+            return html("<h1>Template compile failed</h1><pre>" + escape(e.report) + "</pre>")
+                .setStatusCode(500);
+        }
+    }
+
+    private static String escape(String s) {
+        return s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;");
     }
 
     public static Response error(int code, String message) {

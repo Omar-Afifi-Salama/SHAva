@@ -4,3 +4,4 @@
 *.db
 REWRITE_PLAN.md
 .prettierrc
+dist/

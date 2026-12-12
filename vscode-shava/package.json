@@ -1,0 +1,25 @@
+{
+  "name": "shava-syntax",
+  "displayName": "SHAva (.shava) Syntax",
+  "description": "Syntax highlighting for SHAva .shava templates",
+  "version": "0.1.0",
+  "publisher": "shava",
+  "engines": { "vscode": "^1.70.0" },
+  "contributes": {
+    "languages": [
+      {
+        "id": "shava",
+        "aliases": ["SHAva", "shava"],
+        "extensions": [".shava"],
+        "configuration": "./language-configuration.json"
+      }
+    ],
+    "grammars": [
+      {
+        "language": "shava",
+        "scopeName": "source.shava",
+        "path": "./syntaxes/shava.tmLanguage.json"
+      }
+    ]
+  }
+}

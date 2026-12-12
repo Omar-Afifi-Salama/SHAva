@@ -1,0 +1,71 @@
+{
+  "$schema": "https://raw.githubusercontent.com/martinring/tmlanguage/master/tmlanguage.json",
+  "name": "SHAva",
+  "scopeName": "source.shava",
+  "patterns": [
+    { "include": "#front-matter" },
+    { "include": "#comment" },
+    { "include": "#interpolation" },
+    { "include": "#control-flow" },
+    { "include": "#component-call" },
+    { "include": "#element" },
+    { "include": "#attributes" },
+    { "include": "#string" }
+  ],
+  "repository": {
+    "front-matter": {
+      "comment": "raw --- blocks",
+      "begin": "^---$",
+      "end": "^---$",
+      "name": "meta.block.frontmatter.shava",
+      "patterns": [{ "include": "#string" }]
+    },
+    "comment": {
+      "match": "#.*$",
+      "name": "comment.line.number-sign.shava"
+    },
+    "interpolation": {
+      "comment": "${...} — highlighted like JS template expressions",
+      "begin": "\\$\\{",
+      "end": "\\}",
+      "name": "meta.interpolation.shava",
+      "patterns": [
+        { "include": "#path" }
+      ]
+    },
+    "control-flow": {
+      "match": "^\\s*(for|if|else|in)(?=\\s|$)",
+      "captures": { "1": { "name": "keyword.control.flow.shava" } }
+    },
+    "component-call": {
+      "comment": "Capitalized name = component reference",
+      "match": "\\b[A-Z][A-Za-z0-9_]*\\b",
+      "name": "entity.name.type.component.shava"
+    },
+    "element": {
+      "comment": "lowercase element name at line start",
+      "match": "^\\s*\\b[a-z][a-z0-9-]*\\b",
+      "name": "entity.name.tag.shava"
+    },
+    "attributes": {
+      "comment": "key: value attribute pairs",
+      "begin": "([a-zA-Z][a-zA-Z0-9-]*)\\s*:",
+      "beginCaptures": { "1": { "name": "entity.other.attribute-name.shava" } },
+      "end": "(?=[),}\\n]|$)",
+      "patterns": [{ "include": "#string" }]
+    },
+    "path": {
+      "comment": "dotted context paths (user.name)",
+      "match": "\\b[a-zA-Z][a-zA-Z0-9_-]*(\\.[a-zA-Z][a-zA-Z0-9_-]*)+\\b",
+      "name": "variable.other.dot-access.shava"
+    },
+    "string": {
+      "begin": "\"",
+      "end": "\"",
+      "name": "string.quoted.double.shava",
+      "patterns": [
+        { "match": "\\\\[ntr\"\\\\]", "name": "constant.character.escape.shava" }
+      ]
+    }
+  }
+}

@@ -497,6 +497,42 @@ Any `javax.sql.DataSource` works (HikariCP, pgJDBC, MySQL...) — the layer is w
 
 ---
 
+## The View Layer (.shava)
+
+`.shava` is SHAva's template language — React-style interpolation with EJS-style logic and Python-style indentation. Files live in `views/`; a pipeline of **Lexer → Parser → Emitter** compiles them to HTML.
+
+```shava
+---
+title: "My Notes"          # front matter (pages only) becomes the <head>
+css:
+    "/css/style.css"
+---
+
+h1(class: "title") "Hello " ${user}   # one line = a nesting chain: h1 contains the text
+
+for note in notes                     # same indentation = siblings, deeper = children
+    NoteCard(note)                    # Capitalized = component file lookup (views/components/NoteCard.shava)
+
+if user
+    a(href: "/logout") "Logout"
+else
+    a(href: "/login") "Login"
+```
+
+- **`${path}`** is interpolated from the render context and **HTML-escaped by default**.
+- **Components** are `.shava` files with a `(param, ...)` header and no front matter; calls bind arguments positionally. Component names with spaces are a compile error.
+- **All compile errors are reported at once** (`file:line:col` + a caret snippet of the offending line), not one fix at a time.
+- Controllers render with `Response.shava("notes.shava", Map.of("notes", notes))`; template compile failures return a 500 page listing every error.
+
+### The build tool (React + Vite mode)
+
+```bash
+mvn compile exec:java -Dmain.class=com.framework.view.ShavaBuild -Dexec.args="views dist"
+```
+
+Pages (no param header) compile to static `.html` in `dist/`; components are only pulled in through references. A VSCode highlighter for `.shava` lives in `vscode-shava/` (install as an unpacked extension).
+
+
 ## Demo Application
 
 `src/main/java/com/demo` is a complete self-contained example: a notes app with login.
@@ -643,6 +679,8 @@ SHAva/
 - [ ] Thread-pool / virtual-thread configuration on the underlying `HttpServer`
 - [ ] Built-in CORS + preflight (OPTIONS) handling
 - [x] JSON support via Gson: `req.jsonBody()` + `Response.json(Object)` serialization
+- [x] `.shava` templating language (the V): lexer → parser → emitter, `Response.shava(...)`, components, `ShavaBuild` static-site tool
+- [ ] Component analyzer (unknown tag/attr checks) + comparisons in `if` conditions
 - [ ] Migrations (versioned `ALTER TABLE` support on top of `Schema`)
 - [ ] Relationships (`@HasMany` / `@BelongsTo` style helpers)
 
