@@ -5,6 +5,7 @@ import java.io.IOException;
 import java.nio.file.Path;
 import java.nio.file.Files;
 import java.nio.file.attribute.BasicFileAttributes;
+import java.util.List;
 
 enum BinaryUnit {
     B("B", 1L),
@@ -73,21 +74,22 @@ public final class Transpiler {
         }
 
         LexList lexList = lexer.lex();
-        // todo: check if errors were printed and exit after lexing
+        if (!lexList.errors().isEmpty()) {
+            for (LexError error : lexList.errors()) {
+                System.out.println(error);
+            }
+            System.exit(1);
+        }
+
+        Parser parser = new Parser(lexList.tokens());
+        List<Stmt> stmts = parser.parse();
 
         /*
-        Parser parser = new Parser(lexList.tokens());
-        List<stmt> stmts = parser.parse();
-
-        Analyzer analyzer = new Analyzer(stmts);
-        List<stmt> analyzedStmts = Analyzer.analyze();
-
-        Emitter emitter = new Emitter(analyzedStmts);
-        String transpiledCode = emitter.emit();
+        Resolver resolver = new Resolver(stmts);
+        String transpiledCode = resolver.resolve();
 
         return transpiledCode;
         */
-
         return "";
     }
 

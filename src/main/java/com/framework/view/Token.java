@@ -24,10 +24,10 @@ enum TokenType {
     LESS, LESS_EQUAL,
 
     // Data Types
-    IDENTIFIER, STRING_KEYWORD, INT_KEYWORD, DOUBLE_KEYWORD, BOOL_KEYWORD,
+    IDENTIFIER, STRING_KEYWORD, INT_KEYWORD, DOUBLE_KEYWORD, BOOL_KEYWORD, VOID_KEYWORD,
 
     // Data Values
-    STRING, INT, DOUBLE, VOID,
+    STRING, INT, DOUBLE,
     TRUE, FALSE,
 
     // Keywords
@@ -53,7 +53,7 @@ enum ErrorType {
 }
 
 enum VarType {
-    STRING, BOOL, INT, DOUBLE,
+    STRING, INT, DOUBLE, BOOL, VOID
 }
 
 record Token(TokenType type, String lexeme, int line) {}

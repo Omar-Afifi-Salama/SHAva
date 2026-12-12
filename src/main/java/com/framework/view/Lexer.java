@@ -14,9 +14,6 @@ abstract class Lexer {
     protected int current = 0, line = 1;
 
     private static final Map<String, TokenType> keywords = Map.ofEntries(
-        Map.entry("true", TokenType.TRUE),
-        Map.entry("false", TokenType.FALSE),
-        Map.entry("void", TokenType.VOID),
         Map.entry("if", TokenType.IF),
         Map.entry("elif", TokenType.ELSE_IF),
         Map.entry("else", TokenType.ELSE),
@@ -24,10 +21,13 @@ abstract class Lexer {
         Map.entry("while", TokenType.WHILE),
         Map.entry("return", TokenType.RETURN),
         Map.entry("fn", TokenType.FUNCTION),
+        Map.entry("str", TokenType.STRING_KEYWORD),
         Map.entry("int", TokenType.INT_KEYWORD),
         Map.entry("double", TokenType.DOUBLE_KEYWORD),
         Map.entry("bool", TokenType.BOOL_KEYWORD),
-        Map.entry("str", TokenType.STRING_KEYWORD)
+        Map.entry("void", TokenType.VOID_KEYWORD),
+        Map.entry("true", TokenType.TRUE),
+        Map.entry("false", TokenType.FALSE)
     );
 
     protected Lexer(String sourceCode) {
@@ -35,8 +35,8 @@ abstract class Lexer {
         this.codeLength = this.sourceCode.length();
     }
 
-    protected void addToken(TokenType type, String literal) {
-        tokens.add(new Token(type, literal, line));
+    protected void addToken(TokenType type, String lexeme) {
+        tokens.add(new Token(type, lexeme, line));
     }
 
     protected void addLexError(ErrorType type, String message) {
