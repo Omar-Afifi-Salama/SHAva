@@ -37,8 +37,6 @@ public class Query<T> {
         this.meta = EntityMeta.of(type);
     }
 
-    // --- Method Chaining ---
-
     public Query<T> select(String... columns) {
         if (columns.length > 0) {
             this.selectColumns = Arrays.stream(columns)
@@ -123,8 +121,6 @@ public class Query<T> {
         return this;
     }
 
-    // --- Terminals ---
-
     public List<T> get() {
         return db.query(selectSql(), type, params.toArray());
     }
@@ -135,7 +131,13 @@ public class Query<T> {
     }
 
     public long count() {
-        return db.queryOne(whereSql("SELECT COUNT(*) FROM " + meta.tableName()), rs -> rs.getLong(1), params.toArray()).orElse(0L);
+        return db
+            .queryOne(
+                whereSql("SELECT COUNT(*) FROM " + meta.tableName()),
+                rs -> rs.getLong(1),
+                params.toArray()
+            )
+            .orElse(0L);
     }
 
     public boolean exists() {
@@ -145,8 +147,6 @@ public class Query<T> {
     public boolean delete() {
         return db.execute(whereSql("DELETE FROM " + meta.tableName()), params.toArray()) > 0;
     }
-
-    // --- Private Helper Methods ---
 
     private String selectSql() {
         StringBuilder sql = new StringBuilder("SELECT ")
@@ -168,7 +168,6 @@ public class Query<T> {
         return sql.toString();
     }
 
-    /** Appends the shared WHERE clause to a statement prefix (COUNT, DELETE). */
     private String whereSql(String prefix) {
         StringBuilder sql = new StringBuilder(prefix);
         appendWhere(sql);

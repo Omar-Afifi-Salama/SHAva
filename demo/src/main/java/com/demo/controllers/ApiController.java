@@ -45,8 +45,9 @@ public class ApiController {
         Session session = Sessions.start();
         session.data().put("userId", user.get().getId());
 
-        return Response.json(Map.of("status", "logged in", "username", username))
-            .setHeader("Set-Cookie", session.cookie());
+        return session.attach(
+            Response.json(Map.of("status", "logged in", "username", username))
+        );
     }
 
     @Get("/whoami")
@@ -68,7 +69,6 @@ public class ApiController {
     @Post("/logout")
     public Response logout(Request req) {
         Sessions.destroy(req);
-        return Response.json(Map.of("status", "logged out"))
-            .setHeader("Set-Cookie", Sessions.expiredCookie());
+        return Sessions.expire(Response.json(Map.of("status", "logged out")));
     }
 }

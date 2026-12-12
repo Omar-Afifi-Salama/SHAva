@@ -1,21 +1,17 @@
 package com.framework.http;
 
-import java.nio.charset.StandardCharsets;
-import java.util.HashMap;
-import java.util.Map;
-
-import com.framework.view.ShavaCompileException;
-import com.framework.view.ViewEngine;
 import com.google.gson.Gson;
+import java.nio.charset.StandardCharsets;
+import java.util.Map;
+import java.util.TreeMap;
 
 public class Response {
 
     public static final String DEFAULT_CONTENT_TYPE = "text/html; charset=UTF-8";
-
     private static final Gson GSON = new Gson();
 
     private int statusCode = 200;
-    private final Map<String, String> headers = new HashMap<>();
+    private final Map<String, String> headers = defaultHeaders();
     private byte[] body = new byte[0];
 
     public Response() {}
@@ -34,7 +30,6 @@ public class Response {
         this.body = body != null ? body : new byte[0];
     }
 
-    // Getters
     public int getStatusCode() {
         return statusCode;
     }
@@ -47,12 +42,10 @@ public class Response {
         return body;
     }
 
-    // Content-Type is just a header — this is a convenience view over the one map.
     public String getContentType() {
         return headers.getOrDefault("Content-Type", DEFAULT_CONTENT_TYPE);
     }
 
-    // Fluent Setters
     public Response setStatusCode(int statusCode) {
         this.statusCode = statusCode;
         return this;
@@ -62,13 +55,11 @@ public class Response {
         return setHeader("Content-Type", contentType);
     }
 
-    // For binary data (images, files)
     public Response setBody(byte[] body) {
         this.body = body != null ? body : new byte[0];
         return this;
     }
 
-    // For text/string data (HTML, JSON, plain text)
     public Response setBody(String body) {
         if (body != null) {
             this.body = body.getBytes(StandardCharsets.UTF_8);
@@ -81,14 +72,10 @@ public class Response {
         return this;
     }
 
-    // --- Cookies ---
-
-    /** Session cookie with default attributes: name=value; Path=/. */
     public Response setCookie(String name, String value) {
         return setCookie(name, value, "Path=/");
     }
 
-    /** Cookie with explicit attributes, e.g. "Path=/; HttpOnly" or "Path=/; Max-Age=0". */
     public Response setCookie(String name, String value, String attributes) {
         String cookie = name + "=" + value;
 
@@ -96,10 +83,10 @@ public class Response {
             cookie += "; " + attributes;
         }
 
-        return setHeader("Set-Cookie", cookie);
+        this.headers.merge("Set-Cookie", cookie, (existing, add) -> existing + "\n" + add);
+        return this;
     }
 
-    // Static Factory Helpers
     public static Response html(String html) {
         return new Response().setContentType("text/html; charset=UTF-8").setBody(html);
     }
@@ -108,37 +95,33 @@ public class Response {
         return new Response().setContentType("text/plain; charset=UTF-8").setBody(text);
     }
 
-    public static Response json(String json) {
-        return new Response().setContentType("application/json").setBody(json);
-    }
-
-    /** Serializes any object/map to JSON with proper escaping. */
     public static Response json(Object value) {
         return new Response().setContentType("application/json").setBody(GSON.toJson(value));
+    }
+
+    public static Response jsonRaw(String serializedJson) {
+        // deliberate raw JSON
+        return new Response().setContentType("application/json").setBody(serializedJson);
     }
 
     public static Response redirect(String url) {
         return new Response().setStatusCode(302).setHeader("Location", url);
     }
 
-    /** Renders a .shava template; compile errors become a 500 page listing ALL of them. */
-    public static Response shava(String viewName, Map<String, Object> context) {
-        try {
-            return html(ViewEngine.withDefaults().render(viewName, context));
-        } catch (ShavaCompileException e) {
-            return html("<h1>Template compile failed</h1><pre>" + escape(e.report) + "</pre>")
-                .setStatusCode(500);
-        }
+    public static Response error(int code, String message) {
+        return new Response()
+            .setStatusCode(code)
+            .setContentType("text/html; charset=UTF-8")
+            .setBody("<h1>" + code + " Error</h1><p>" + escape(message) + "</p>");
     }
 
     private static String escape(String s) {
         return s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;");
     }
 
-    public static Response error(int code, String message) {
-        return new Response()
-            .setStatusCode(code)
-            .setContentType("text/html; charset=UTF-8")
-            .setBody("<h1>" + code + " Error</h1><p>" + message + "</p>");
+    private static Map<String, String> defaultHeaders() {
+        Map<String, String> headers = new TreeMap<>(String.CASE_INSENSITIVE_ORDER);
+        headers.put("Content-Type", DEFAULT_CONTENT_TYPE);
+        return headers;
     }
 }

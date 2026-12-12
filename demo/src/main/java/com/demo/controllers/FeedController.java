@@ -33,22 +33,22 @@ import java.util.Optional;
 @Use({ Logging.class, AuthFilter.class })
 public class FeedController {
 
-    @Get("/")
-    public Response feed(Request req) {
-        int userId = userId(req);
-        List<Post> posts = Model.query(Post.class).orderByDesc("id").limit(20).get();
+    // @Get("/")
+    // public Response feed(Request req) {
+    //     int userId = userId(req);
+    //     List<Post> posts = Model.query(Post.class).orderByDesc("id").limit(20).get();
 
-        return Response.shava("feed.shava", Map.of(
-            "user", username(userId),
-            "posts", postCards(posts, userId)
-        ));
-    }
+    //     return Response.shava("feed.shava", Map.of(
+    //         "user", username(userId),
+    //         "posts", postCards(posts, userId)
+    //     ));
+    // }
 
     @com.framework.annotations.http.Post("/")
     public Response create(Request req) {
         try {
             Post post = Mapper.bind(Post.class, req.getBodyParams()); // @Required body
-            post.setUserId(userId(req));                              // ownership from the session
+            post.setUserId(userId(req)); // ownership from the session
             post.setCreatedAt(LocalDateTime.now().toString());
             post.save();
         } catch (BindException e) {
@@ -70,12 +70,18 @@ public class FeedController {
     private Map<String, Object> postCard(Post post, int userId) {
         List<Map<String, Object>> commentCards = new ArrayList<>();
         List<Comment> comments = Model.query(Comment.class)
-            .where("postId", post.getId()).orderBy("id").get();
+            .where("postId", post.getId())
+            .orderBy("id")
+            .get();
         for (Comment comment : comments) {
-            commentCards.add(Map.of(
-                "author", username(comment.getUserId()),
-                "body", comment.getBody() == null ? "" : comment.getBody()
-            ));
+            commentCards.add(
+                Map.of(
+                    "author",
+                    username(comment.getUserId()),
+                    "body",
+                    comment.getBody() == null ? "" : comment.getBody()
+                )
+            );
         }
 
         Map<String, Object> card = new HashMap<>();
@@ -97,10 +103,10 @@ public class FeedController {
      *  Note: raw SQL uses physical column names (snake_case) — no magic here. */
     private VoteTally tallyFor(int postId) {
         List<VoteTally> rows = Model.db().query(
-            "SELECT post_id, "
-                + "SUM(CASE WHEN value = 1 THEN 1 ELSE 0 END), "
-                + "SUM(CASE WHEN value = -1 THEN 1 ELSE 0 END) "
-                + "FROM votes WHERE post_id = ? GROUP BY post_id",
+            "SELECT post_id, " +
+                "SUM(CASE WHEN value = 1 THEN 1 ELSE 0 END), " +
+                "SUM(CASE WHEN value = -1 THEN 1 ELSE 0 END) " +
+                "FROM votes WHERE post_id = ? GROUP BY post_id",
             rs -> new VoteTally(rs.getInt(1), rs.getInt(2), rs.getInt(3)),
             postId
         );
@@ -109,7 +115,9 @@ public class FeedController {
 
     private String myVote(int postId, int userId) {
         Optional<Vote> vote = Model.query(Vote.class)
-            .where("postId", postId).where("userId", userId).first();
+            .where("postId", postId)
+            .where("userId", userId)
+            .first();
         if (vote.isEmpty()) return "";
         return vote.get().getValue() == 1 ? "like" : "dislike";
     }

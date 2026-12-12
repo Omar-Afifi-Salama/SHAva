@@ -10,15 +10,8 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
-/**
- * Turns data into model objects, in both directions:
- * row()   reads a ResultSet row (SELECT results),
- * bind()  reads form params (request bodies).
- * Both use the same EntityMeta metadata and one per-class cache.
- */
 public final class Mapper {
 
-    /** Thrown when form input is missing a @Required field or has an unparseable value. */
     public static class BindException extends RuntimeException {
 
         public BindException(String message, Throwable cause) {
@@ -26,23 +19,35 @@ public final class Mapper {
         }
     }
 
-    // primitive -> wrapper, for rs.getObject(index, type)
     private static final Map<Class<?>, Class<?>> BOXED = Map.of(
-        int.class, Integer.class,
-        long.class, Long.class,
-        double.class, Double.class,
-        float.class, Float.class,
-        boolean.class, Boolean.class,
-        byte.class, Byte.class,
-        short.class, Short.class,
-        char.class, Character.class
+        int.class,
+        Integer.class,
+
+        long.class,
+        Long.class,
+
+        double.class,
+        Double.class,
+
+        float.class,
+        Float.class,
+
+        boolean.class,
+        Boolean.class,
+
+        byte.class,
+        Byte.class,
+
+        short.class,
+        Short.class,
+
+        char.class,
+        Character.class
     );
 
     private static final Map<Class<?>, Constructor<?>> CONSTRUCTORS = new ConcurrentHashMap<>();
 
     private Mapper() {}
-
-    // --- Read side: ResultSet row -> object ---
 
     public static <T> T row(ResultSet rs, Class<T> type) throws SQLException {
         Map<String, Integer> columns = columnIndexes(rs);
@@ -64,15 +69,16 @@ public final class Mapper {
         return instance;
     }
 
-    // --- Write side: form params -> object ---
-
     public static <T> T bind(Class<T> type, Map<String, String> params) {
         EntityMeta meta = EntityMeta.of(type);
         T instance = newInstance(type);
 
-        for (EntityMeta.ColumnField col : meta.regularFields()) { // no @Id: forms never set the key
+        for (EntityMeta.ColumnField col : meta.regularFields()) {
             Field field = col.field();
             String raw = params.get(col.columnName());
+            if (raw == null) {
+                raw = params.get(field.getName());
+            }
 
             if (raw == null || raw.isBlank()) {
                 if (field.isAnnotationPresent(Required.class)) {
@@ -81,7 +87,7 @@ public final class Mapper {
             }
 
             if (raw == null) {
-                continue; // absent param: field keeps its default
+                continue;
             }
 
             Object value = coerce(raw, field.getType());
@@ -93,14 +99,14 @@ public final class Mapper {
         return instance;
     }
 
-    // --- Shared reflection helpers ---
-
     private static <T> T newInstance(Class<T> type) {
         try {
             @SuppressWarnings("unchecked")
-            T instance = (T) CONSTRUCTORS
-                .computeIfAbsent(type, Mapper::newConstructor)
-                .newInstance();
+            T instance = (T) CONSTRUCTORS.computeIfAbsent(
+                type,
+                Mapper::newConstructor
+            ).newInstance();
+
             return instance;
         } catch (ReflectiveOperationException e) {
             throw new DatabaseException("Failed to instantiate " + type.getName(), e);
@@ -125,8 +131,6 @@ public final class Mapper {
         }
     }
 
-    // --- Row helpers ---
-
     private static Map<String, Integer> columnIndexes(ResultSet rs) throws SQLException {
         ResultSetMetaData meta = rs.getMetaData();
         int count = meta.getColumnCount();
@@ -139,7 +143,8 @@ public final class Mapper {
         return map;
     }
 
-    private static Object readColumn(ResultSet rs, int index, Class<?> targetType) throws SQLException {
+    private static Object readColumn(ResultSet rs, int index, Class<?> targetType)
+        throws SQLException {
         if (targetType == boolean.class || targetType == Boolean.class) {
             Object raw = rs.getObject(index);
 
@@ -151,13 +156,11 @@ public final class Mapper {
         return rs.getObject(index, BOXED.getOrDefault(targetType, targetType));
     }
 
-    // --- Form helpers ---
-
     private static Object coerce(String raw, Class<?> targetType) {
         String value = raw.trim();
 
         if (value.isEmpty()) {
-            return null; // blank input: boxed fields stay null, primitives skipped
+            return null;
         }
         if (targetType == String.class) {
             return raw;
@@ -174,8 +177,14 @@ public final class Mapper {
         if (targetType == boolean.class || targetType == Boolean.class) {
             return parseBoolean(value);
         }
+        if (targetType == boolean.class || targetType == Boolean.class) {
+            return parseBoolean(value);
+        }
 
-        return null; // unsupported type: skipped (documented limitation)
+        throw new BindException(
+            "Cannot bind form value to unsupported field type: " + targetType.getName(),
+            null
+        );
     }
 
     private static Object parseNumber(String value, String typeName) {

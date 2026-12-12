@@ -5,54 +5,84 @@ import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
-/**
- * In-memory cookie sessions: token -> attribute map. Cookie helper included.
- */
+// In-Memory Redis Sessions
 public class Sessions {
 
     public static final String COOKIE_NAME = "session";
 
-    private static final Map<String, Map<String, Object>> STORE = new ConcurrentHashMap<>();
+    private record SessionData(Map<String, Object> data, long createdAt) {}
+
+    private static final Map<String, SessionData> STORE = new ConcurrentHashMap<>();
+
+    private static final long DEFAULT_MAX_SESSION_AGE_IN_SECONDS = 604_800; // 7 days
 
     private Sessions() {}
 
-    // creates a session; attach with session.cookie()
     public static Session start() {
         String token = UUID.randomUUID().toString();
+
         Map<String, Object> data = new ConcurrentHashMap<>();
-        STORE.put(token, data);
+
+        STORE.put(token, new SessionData(data, System.currentTimeMillis()));
+
         return new Session(token, data);
     }
 
-    // request's session; empty without valid cookie
     public static Optional<Session> from(Request req) {
         String token = req.getCookie(COOKIE_NAME);
+
         if (token == null) {
             return Optional.empty();
         }
-        Map<String, Object> data = STORE.get(token);
-        if (data == null) {
-            return Optional.empty(); // stale cookie (server restarted)
+
+        SessionData entry = STORE.get(token);
+
+        if (entry == null) {
+            return Optional.empty();
         }
-        return Optional.of(new Session(token, data));
+
+        if (isExpired(entry)) {
+            STORE.remove(token, entry);
+            return Optional.empty();
+        }
+
+        return Optional.of(new Session(token, entry.data()));
     }
 
     public static void destroy(Request req) {
         String token = req.getCookie(COOKIE_NAME);
+
         if (token != null) {
             STORE.remove(token);
         }
     }
 
-    /** response header that expires the cookie */
-    public static String expiredCookie() {
-        return COOKIE_NAME + "=; Path=/; Max-Age=0";
+    public static Response expire(Response res) {
+        return res.setCookie(COOKIE_NAME, "", "Path=/; Max-Age=0");
     }
 
-    // one session: token + data
+    private static boolean isExpired(SessionData entry) {
+        return (
+            System.currentTimeMillis() - entry.createdAt() >
+            DEFAULT_MAX_SESSION_AGE_IN_SECONDS * 1000
+        );
+    }
+
+    public static void sweep() {
+        long now = System.currentTimeMillis();
+
+        STORE.entrySet().removeIf(
+            e -> now - e.getValue().createdAt() > DEFAULT_MAX_SESSION_AGE_IN_SECONDS * 1000
+        );
+    }
+
     public record Session(String token, Map<String, Object> data) {
         public String cookie() {
-            return COOKIE_NAME + "=" + token + "; Path=/; HttpOnly";
+            return COOKIE_NAME + "=" + token + "; Path=/; HttpOnly; SameSite=Lax";
+        }
+
+        public Response attach(Response res) {
+            return res.setCookie(COOKIE_NAME, token, "Path=/; HttpOnly; SameSite=Lax");
         }
     }
 }

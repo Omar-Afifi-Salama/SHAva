@@ -76,8 +76,7 @@ public class AuthController {
         if (user.isPresent() && user.get().getPassword().equals(password)) {
             Session session = Sessions.start();
             session.data().put("userId", user.get().getId());
-            return Response.redirect("/feed")
-                .setHeader("Set-Cookie", session.cookie());
+            return session.attach(Response.redirect("/feed"));
         }
 
         return Response.redirect("/login?error=1");
@@ -111,7 +110,6 @@ public class AuthController {
     @Post("/logout")
     public Response logout(Request req) {
         Sessions.destroy(req);
-        return Response.redirect("/login")
-            .setHeader("Set-Cookie", Sessions.expiredCookie());
+        return Sessions.expire(Response.redirect("/login"));
     }
 }

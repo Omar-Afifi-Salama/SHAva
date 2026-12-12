@@ -5,19 +5,15 @@ import com.framework.annotations.data.Table;
 import java.lang.reflect.Field;
 import java.lang.reflect.Modifier;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 
-/**
- * The single per-class reflection cache: reads a model's table name, @Id and
- * columns once, then serves Database, Query, AutoMapper and FormMapper.
- */
 public class EntityMeta {
 
     public record ColumnField(Field field, String columnName) {}
-
-    // --- Attributes ---
 
     private static final Map<Class<?>, EntityMeta> CACHE = new ConcurrentHashMap<>();
 
@@ -26,13 +22,9 @@ public class EntityMeta {
     private final boolean autoIncrement;
     private final List<ColumnField> regularFields;
 
-    // --- Factory Method ---
-
     public static EntityMeta of(Class<?> type) {
         return CACHE.computeIfAbsent(type, EntityMeta::new);
     }
-
-    // --- Constructor ---
 
     private EntityMeta(Class<?> type) {
         Table tableAnnotation = type.getAnnotation(Table.class);
@@ -46,6 +38,7 @@ public class EntityMeta {
         ColumnField foundId = null;
         boolean isAutoIncrement = true;
         List<ColumnField> cols = new ArrayList<>();
+        Set<String> seenColumns = new HashSet<>();
 
         for (Field field : type.getDeclaredFields()) {
             if (
@@ -58,8 +51,22 @@ public class EntityMeta {
             field.setAccessible(true);
             String colName = NamingUtils.toSnakeCase(field.getName());
 
+            if (!seenColumns.add(colName)) {
+                throw new DatabaseException(
+                    type.getName() + " maps two fields to the same column '" + colName + "'",
+                    null
+                );
+            }
+
             Id idAnnotation = field.getAnnotation(Id.class);
             if (idAnnotation != null) {
+                if (foundId != null) {
+                    throw new DatabaseException(
+                        type.getName() + " has more than one @Id field",
+                        null
+                    );
+                }
+
                 foundId = new ColumnField(field, colName);
                 isAutoIncrement = idAnnotation.autoIncrement();
             } else {
@@ -79,8 +86,6 @@ public class EntityMeta {
         this.regularFields = List.copyOf(cols);
     }
 
-    // --- Getters ---
-
     public String tableName() {
         return tableName;
     }
@@ -97,15 +102,14 @@ public class EntityMeta {
         return regularFields;
     }
 
-    /** All column fields: the @Id first, then the regular columns. */
     public List<ColumnField> allFields() {
         List<ColumnField> all = new ArrayList<>();
+
         all.add(idField);
         all.addAll(regularFields);
+
         return all;
     }
-
-    // --- Methods ---
 
     public Object getIdValue(Object entity) {
         return read(idField.field(), entity);

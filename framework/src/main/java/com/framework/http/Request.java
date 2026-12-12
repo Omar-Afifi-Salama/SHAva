@@ -14,13 +14,15 @@ public class Request {
 
     private final String path;
     private final String method;
+
     private final Map<String, String> headers;
     private final Map<String, String> cookies;
-    private Map<String, String> pathParams;
-    private Map<String, String> queryParams;
-    private Map<String, String> bodyParams;
-    private String rawBody; // JSON bodies only; null for form bodies
-    private final Map<String, Object> attributes = new HashMap<>(); // filter -> controller state
+    private final Map<String, String> pathParams;
+    private final Map<String, String> queryParams;
+    private final Map<String, String> bodyParams;
+    private final Map<String, Object> attributes = new HashMap<>(); // filter controller state
+
+    private String rawBody; // json
 
     public Request(
         String path,
@@ -41,12 +43,10 @@ public class Request {
         this.bodyParams = bodyParams != null ? bodyParams : new HashMap<>();
     }
 
-    // Constructor
     public Request(String path, String method) {
         this(path, method, null, null, null, null, null);
     }
 
-    // --- Core Getters ---
     public String getPath() {
         return path;
     }
@@ -75,7 +75,14 @@ public class Request {
         return bodyParams;
     }
 
-    // --- Individual Key Lookups ---
+    public String getRawBody() {
+        return rawBody;
+    }
+
+    public Map<String, Object> getAttributes() {
+        return attributes;
+    }
+
     public String getHeader(String key) {
         return headers.get(key);
     }
@@ -96,7 +103,11 @@ public class Request {
         return bodyParams.get(key);
     }
 
-    /** Express-style combined lookup: path param -> query param -> body param. */
+    public Object getAttribute(String key) {
+        return attributes.get(key);
+    }
+
+    // combined param lookup
     public String param(String key) {
         String value = pathParams.get(key);
         if (value == null) value = queryParams.get(key);
@@ -104,7 +115,6 @@ public class Request {
         return value;
     }
 
-    // --- Setters / Mutations ---
     public Request setHeader(String header, String value) {
         this.headers.put(header, value);
         return this;
@@ -115,18 +125,8 @@ public class Request {
         return this;
     }
 
-    public Request setPathParams(Map<String, String> pathParams) {
-        if (pathParams != null) this.pathParams = pathParams;
-        return this;
-    }
-
-    public Request setQueryParams(Map<String, String> queryParams) {
-        if (queryParams != null) this.queryParams = queryParams;
-        return this;
-    }
-
-    public Request setBodyParams(Map<String, String> bodyParams) {
-        if (bodyParams != null) this.bodyParams = bodyParams;
+    public Request setPathParams(Map<String, String> params) {
+        if (params != null) this.pathParams.putAll(params);
         return this;
     }
 
@@ -135,7 +135,11 @@ public class Request {
         return this;
     }
 
-    // JSON body; null for form requests or malformed JSON
+    public Request setAttribute(String key, String value) {
+        this.attributes.put(key, value);
+        return this;
+    }
+
     public Map<String, Object> jsonBody() {
         if (rawBody == null || rawBody.isBlank()) {
             return null;
@@ -144,11 +148,20 @@ public class Request {
         try {
             return GSON.fromJson(rawBody, MAP_TYPE);
         } catch (JsonParseException e) {
-            return null; // malformed JSON: same contract as a missing body
+            return null;
         }
     }
 
-    // filter -> controller state
+    public <T> T jsonBody(Class<T> type) {
+        if (rawBody == null || rawBody.isBlank()) return null;
+        try {
+            return GSON.fromJson(rawBody, type);
+        } catch (JsonParseException e) {
+            return null;
+        }
+    }
+
+    // filter controller state
     public Map<String, Object> attributes() {
         return attributes;
     }

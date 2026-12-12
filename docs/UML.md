@@ -1,12 +1,10 @@
-# SHAva Framework — UML
+# SHAva Framework — UML (M + C)
 
-Class diagrams of the **framework only** (`com.framework.*`) — the demo application (`com.demo.*`) is intentionally excluded. Rendered with Mermaid (native on GitHub). One diagram per MVC layer so each layer reads as a unit:
+Class diagrams of the framework, **M and C layers**, with every attribute and method as of the current code. (The view layer is being rebuilt separately and will get its own diagram.) Rendered with Mermaid — native on GitHub.
 
-- **M** — the model layer (`data`, `annotations.data`)
-- **C** — the controller/web layer (`http`, `routing`, `annotations.http`, `filters`)
-- **V** — the view layer (`view`)
+Notation: `$` = static, `<<interface>>` / `<<abstract>>` = stereotype, `-` private, `+` public.
 
-## M — the model layer
+## M — the model layer (`data`, `annotations.data`)
 
 ```mermaid
 classDiagram
@@ -14,61 +12,136 @@ classDiagram
 
     class Model~T~ {
         <<abstract>>
-        +use(Database)$ void
-        +db() Database$
-        +query(Class) Query~T~$
-        +find(Class, id) Optional~T~$
+        -defaultDb$ : Database
+        +use(db : Database)$ void
+        +db()$ Database
+        +query(type : Class) Query~T~$
+        +find(type : Class, id : Object) Optional~T~$
         +save() T
         +delete() boolean
     }
+
     class Database {
-        +execute(sql, params...) int
-        +query(sql, RowMapper, params...) List~T~
-        +queryOne(sql, type, params...) Optional~T~
-        +insertAndReturnId(sql, params...) long
-        +save(entity) T
-        +delete(entity) boolean
-        +findById(type, id) Optional~T~
-        +from(type) Query~T~
+        -dataSource : DataSource
+        +RowMapper~T~ interface
+        +execute(sql : String, params : Object[]) int
+        +insertAndReturnId(sql : String, params : Object[]) long
+        +query(sql : String, mapper : RowMapper, params : Object[]) List~T~
+        +query(sql : String, type : Class, params : Object[]) List~T~
+        +queryOne(sql : String, mapper : RowMapper, params : Object[]) Optional~T~
+        +queryOne(sql : String, type : Class, params : Object[]) Optional~T~
+        +save(entity : T) T
+        +delete(entity : Object) boolean
+        +findById(type : Class, id : Object) Optional~T~
+        +from(type : Class) Query~T~
+        -bindParams(stmt, params) void
+        -idExists(meta : EntityMeta, idValue : Object) boolean
+        -insert(entity : Object, meta : EntityMeta) void
+        -update(entity : Object, meta : EntityMeta, idValue : Object) void
+        -columnValues(entity : Object, meta : EntityMeta, includeId : boolean) ColumnValues
+        -ColumnValues record : columns, values
     }
-    class RowMapper {
+
+    class RowMapper~T~ {
         <<interface>>
-        +map(ResultSet) T
+        +map(rs : ResultSet) T
     }
+
     class Query~T~ {
-        +where(col, value) Query
-        +where(col, op, value) Query
-        +orderByDesc(col) Query
-        +limit(n) Query
+        -ALLOWED_OPERATORS$ : Set
+        -db : Database
+        -type : Class
+        -meta : EntityMeta
+        -selectColumns : String = *
+        -whereClauses : List
+        -params : List
+        -orderClauses : List
+        -limitValue : Integer
+        -offsetValue : Integer
+        +select(columns : String...) Query~T~
+        +where(column : String, value : Object) Query~T~
+        +where(column : String, operator : String, value : Object) Query~T~
+        +whereIn(column : String, values : List) Query~T~
+        +whereNull(column : String) Query~T~
+        +whereNotNull(column : String) Query~T~
+        +orderBy(column : String) Query~T~
+        +orderByDesc(column : String) Query~T~
+        +orderBy(column : String, direction : String) Query~T~
+        +limit(n : int) Query~T~
+        +offset(n : int) Query~T~
         +get() List~T~
         +first() Optional~T~
         +count() long
         +exists() boolean
         +delete() boolean
+        -selectSql() String
+        -whereSql(prefix : String) String
+        -appendWhere(sql : StringBuilder) void
+        -sanitizeIdentifier(id : String) String
     }
+
     class EntityMeta {
-        +of(Class) EntityMeta$
+        -CACHE$ : Map
+        -tableName : String
+        -idField : ColumnField
+        -autoIncrement : boolean
+        -regularFields : List
+        +of(type : Class)$ EntityMeta
         +tableName() String
+        +idField() ColumnField
+        +isAutoIncrement() boolean
         +regularFields() List
         +allFields() List
-        +getIdValue(entity) Object
+        +getIdValue(entity : Object) Object
+        +setIdValue(entity : Object, value : Object) void
+        +getFieldValue(col : ColumnField, entity : Object) Object
+        -read(field : Field, entity : Object) Object
+        -write(field : Field, entity : Object, value : Object) void
+        +ColumnField record : field, columnName
     }
+
     class Mapper {
-        +row(ResultSet, Class) T$
-        +bind(Class, Map) T$
+        -BOXED$ : Map
+        -CONSTRUCTORS$ : Map
+        +row(rs : ResultSet, type : Class) T$
+        +bind(type : Class, params : Map) T$
+        +BindException : RuntimeException
+        -newInstance(type : Class) T
+        -newConstructor(type : Class) Constructor
+        -setField(field : Field, target : Object, value : Object) void
+        -columnIndexes(rs : ResultSet) Map
+        -readColumn(rs : ResultSet, index : int, targetType : Class) Object
+        -coerce(raw : String, targetType : Class) Object
+        -parseNumber(value : String, typeName : String) Object
+        -parseBoolean(value : String) Boolean
     }
+
+    class NamingUtils {
+        -SAFE$ : Pattern
+        +toSnakeCase(input : String)$ String
+        +isSafeIdentifier(input : String)$ boolean
+    }
+
+    class Schema {
+        -db : Database
+        +createTable(name : String, definition) void
+        +createTableIfNotExists(name : String, definition) void
+        +dropTable(name : String) void
+        +dropTableIfExists(name : String) void
+        -executeCreate(name, definition, ifNotExists) void
+        -safe(name : String, what : String)$ String
+        +Column record : name, sqlType, required, uniqueKey, defaultValue
+        +TableBuilder : id, integer, longInteger, string, text, bool, doubleNumber, timestamp, foreignKey, index
+    }
+
     class SaveHook {
         <<interface>>
-        +beforeSave()
-        +afterSave()
+        +beforeSave() void
+        +afterSave() void
     }
-    class Schema {
-        +createTableIfNotExists(name, def)
-        +dropTableIfExists(name)
-    }
-    class NamingUtils {
-        +toSnakeCase(String) String$
-        +isSafeIdentifier(String) boolean$
+
+    class DatabaseException {
+        +DatabaseException(message : String, cause : Throwable)
     }
 
     Model --> Database
@@ -78,134 +151,217 @@ classDiagram
     Database --> EntityMeta : reflection metadata
     Mapper --> EntityMeta : shared metadata
     Database --> Mapper : row hydration
-    Model --> SaveHook : beforeSave/afterSave
+    Model --> SaveHook : beforeSave / afterSave
     Schema --> Database : DDL
     NamingUtils --> EntityMeta : snake_case convention
     NamingUtils --> Schema : identifier validation
 ```
 
-**Reading it:** `EntityMeta` scans a model class once (snake_case conventions via `NamingUtils`); `Database` writes bound SQL from that metadata; `Query` is the fluent builder; `Mapper` hydrates `ResultSet` rows and form params into objects; `Model<T>` is the ActiveRecord facade; `Schema` builds `CREATE TABLE` statements.
+**Annotations:** `@Table("name")` — table name override · `@Id(autoIncrement = true)` — primary key (manual ids supported: `save()` checks existence instead of relying on 0) · `@Required` — `Mapper.bind` validation.
 
-## C — the controller/web layer
+**Notable behavior:** with `autoIncrement = false`, `Database.insert` requires the id to be set and includes it in the INSERT; `save()` decides insert-vs-update via `idExists` for manual keys.
+
+## C — the controller/web layer (`http`, `routing`, `filters`, `annotations.http`)
 
 ```mermaid
 classDiagram
     direction TB
 
     class Server {
-        +Server(port)
-        +registerControllers(Class...)
-        +start()
+        -DEFAULT_PORT$ : int = 4321
+        -DEFAULT_MAX_CONCURRENT_REQUESTS$ : int = 50
+        -REQUEST_TIMEOUT_IN_SECONDS$ : int = 30
+        -MAX_BODY_BYTES$ : long = 10 MiB
+        -port : int
+        -registry : RouteRegistry
+        -httpServer : HttpServer
+        -executor : Executor
+        -concurrencyLimit : Semaphore
+        +Server()
+        +Server(port : int)
+        +Server(port : int, maxConcurrentRequests : int)
+        +setExecutor(executor : Executor) void
+        +setConcurrencyLimit(max : int) void
+        +registerControllers(classes : Class[]) void
+        +setNotFoundHandler(handler : Function) void
+        +setErrorHandler(handler : BiFunction) void
+        +start() void
+        +stop(delaySeconds : int) void
+        -handleExchange(exchange : HttpExchange) void
+        -sendBusy(exchange : HttpExchange) void
+        -sendServerError(exchange : HttpExchange, e : Exception) void
+        -dispatch(exchange : HttpExchange) void
+        -readBody(exchange : HttpExchange) String
+        -writeResponse(exchange : HttpExchange, res : Response) void
+        -parseInput(raw : String, pairDelimiter : String) Map
+        -parseInput(raw, pairDelimiter, kvDelimiter) Map
+        -parseHeaders(headers : Map) Map
     }
+
     class Request {
-        +getMethod() String
+        -GSON$ : Gson
+        -MAP_TYPE$ : Type
+        -path : String
+        -method : String
+        -headers : Map
+        -cookies : Map
+        -pathParams : Map
+        -queryParams : Map
+        -bodyParams : Map
+        -attributes : Map
+        -rawBody : String
+        +Request(path, method, headers, cookies, pathParams, queryParams, bodyParams)
+        +Request(path : String, method : String)
         +getPath() String
-        +param(name) String
-        +getBodyParam(name) String
-        +getCookie(name) String
+        +getMethod() String
+        +getHeaders() Map
+        +getCookies() Map
+        +getPathParams() Map
+        +getQueryParams() Map
+        +getBodyParams() Map
+        +getRawBody() String
+        +getAttributes() Map
+        +getHeader(key : String) String
+        +getCookie(key : String) String
+        +getPathParam(key : String) String
+        +getQueryParam(key : String) String
+        +getBodyParam(key : String) String
+        +getAttribute(key : String) Object
+        +param(key : String) String
+        +setHeader(header : String, value : String) Request
+        +setCookie(key : String, value : String) Request
+        +setPathParams(params : Map) Request
+        +setRawBody(rawBody : String) Request
+        +setAttribute(key : String, value : Object) Request
         +jsonBody() Map
+        +jsonBody(type : Class) T
         +attributes() Map
     }
+
     class Response {
-        +html(String) Response$
-        +json(Object) Response$
-        +text(String) Response$
-        +redirect(String) Response$
-        +shava(String, Map) Response$
-        +error(int, String) Response$
-        +setCookie(name, value, attrs) Response
-        +setHeader(k, v) Response
+        +DEFAULT_CONTENT_TYPE$ : String
+        -GSON$ : Gson
+        -statusCode : int = 200
+        -headers : Map
+        -body : byte[]
+        +Response()
+        +Response(statusCode, contentType, body, headers)
+        +getStatusCode() int
+        +getHeaders() Map
+        +getBody() byte[]
+        +getContentType() String
+        +setStatusCode(code : int) Response
+        +setContentType(type : String) Response
+        +setBody(body : byte[]) Response
+        +setBody(body : String) Response
+        +setHeader(k : String, v : String) Response
+        +setCookie(name : String, value : String) Response
+        +setCookie(name : String, value : String, attributes : String) Response
+        +html(html : String)$ Response
+        +text(text : String)$ Response
+        +json(value : Object)$ Response
+        +jsonRaw(serialized : String)$ Response
+        +redirect(url : String)$ Response
+        +error(code : int, message : String)$ Response
+        -escape(s : String)$ String
+        -defaultHeaders()$ Map
     }
+
     class Sessions {
-        +start() Session$
-        +from(Request) Optional$
-        +destroy(Request)$
-        +expiredCookie() String$
+        +COOKIE_NAME$ : String
+        -DEFAULT_MAX_SESSION_AGE_IN_SECONDS$ : long = 7 days
+        -STORE$ : Map
+        -SessionData record : data, createdAt
+        +start()$ Session
+        +from(req : Request)$ Optional
+        +destroy(req : Request)$ void
+        +expire(res : Response)$ Response
+        -isExpired(entry : SessionData)$ boolean
+        +sweep()$ void
+        +Session record : token, data, cookie()
     }
+
     class RouteRegistry {
-        +register(Class)
-        +dispatch(Request) Response
+        -routes : List
+        -staticFileHandler : StaticFileHandler
+        -notFoundHandler : Function
+        -errorHandler : BiFunction
+        +register(classes : Class[]) void
+        +setNotFoundHandler(handler : Function) void
+        +setErrorHandler(handler : BiFunction) void
+        +dispatch(req : Request) Response
+        -registerController(cls : Class) void
+        -specificity(route : Route)$ int
+        -normalizePath(base : String, methodPath : String) String
+        -compilePathToRegex(path : String, paramNamesOut : List) Pattern
+        -instantiateFilters(use : Use) List
     }
+
     class Route {
-        method
-        pattern
-        handler
-        filters
+        -httpMethod : String
+        -pathPattern : Pattern
+        -paramNames : List
+        -controllerInstance : Object
+        -targetMethod : Method
+        -filters : List
+        +matchesPath(requestPath : String) boolean
+        +matchesMethod(method : String) boolean
+        +matches(method : String, requestPath : String) boolean
+        +extractPathParams(requestPath : String) Map
+        +getHttpMethod() String
+        +getPathPattern() Pattern
+        +getParamNames() List
+        +getControllerInstance() Object
+        +getTargetMethod() Method
+        +getFilters() List
     }
+
     class Filter {
         <<interface>>
-        +doFilter(Request, FilterChain) Response
+        +doFilter(req : Request, chain : FilterChain) Response
     }
+
     class FilterChain {
-        +next(Request) Response
+        -filters : List
+        -controllerInstance : Object
+        -targetMethod : Method
+        -errorHandler : BiFunction
+        -index : int = 0
+        +next(req : Request) Response
     }
+
+    class StaticFileHandler {
+        -publicDir : String
+        -DEFAULT_MIME_TYPE$ : String
+        +serve(requestPath : String) Response
+        -getMimeType(filePath : Path) String
+    }
+
     class Logging {
         <<utility filter>>
-        +doFilter(Request, FilterChain) Response
-    }
-    class StaticFileHandler {
-        +handle(Request) Response
+        -RESET$ : String
+        -BOLD$ : String
+        +doFilter(req : Request, chain : FilterChain) Response
+        -log(req : Request, res : Response, ms : long) void
+        -color(code : int, text : String)$ String
+        -methodColor(method : String)$ int
+        -statusColor(status : int)$ int
+        -bytes(n : int)$ String
     }
 
     Server --> RouteRegistry : dispatch
     Server --> Request : parses into
     Server --> Response : writes
-    RouteRegistry o-- Route
+    RouteRegistry o-- Route : specificity-sorted
     RouteRegistry --> FilterChain : builds per request
     FilterChain --> Filter : runs in order
     Logging ..|> Filter
-    Route --> StaticFileHandler : fallback (GET only)
+    StaticFileHandler --> Response
+    RouteRegistry --> StaticFileHandler : GET fallback
     Response --> Sessions : cookie helpers
+    FilterChain --> Filter : error handler wraps failures
 ```
 
-**Reading it:** `Server` parses the exchange into a `Request`, `RouteRegistry` matches a `Route`, a fresh `FilterChain` runs the `@Use` filters (built-ins like `Logging`, app filters like auth), and the controller returns a `Response`. Unmatched `GET`s fall through to `StaticFileHandler`. `Sessions` is the framework-level cookie session store; controllers never parse cookies by hand.
+**Annotations:** `@Controller("/base")` · `@Get / @Post / @Put / @Delete / @Patch / @Options("path")` · `@Use({Filter.class})` — class or method level.
 
-## V — the view layer
-
-```mermaid
-classDiagram
-    direction TB
-
-    class ViewEngine {
-        +withDefaults() ViewEngine$
-        +render(view, context) String
-        +compile(file) Compilation
-    }
-    class Lexer {
-        +lex() LexList
-    }
-    class Parser {
-        +parse() Compilation
-    }
-    class Emitter {
-        +renderPage(Compilation, Map) String
-    }
-    class ErrorList {
-        +add(line, col, msg)
-        +report() String
-    }
-    class ShavaCompileException {
-        +report String
-    }
-    class Compilation {
-        frontMatter
-        params
-        body
-        errors
-    }
-    class ShavaBuild {
-        +main(args)$
-    }
-
-    ViewEngine --> Lexer
-    ViewEngine --> Parser
-    ViewEngine --> Emitter
-    Lexer --> ErrorList : collects ALL errors
-    Parser --> ErrorList
-    Parser --> Compilation : produces
-    Emitter --> Compilation : renders
-    ViewEngine --> ShavaCompileException : throws on errors
-    ShavaBuild --> ViewEngine : static site mode
-```
-
-**Reading it:** a compiler pipeline — `Lexer` (indentation tokens) → `Parser` (AST → `Compilation`) → `Emitter` (AST + context → HTML, escaped). `ErrorList` collects every compile error and reports them all at once (`file:line:col` + caret). `ViewEngine` owns file loading and Capitalized component lookup; `Response.shava(...)` is the C↔V bridge; `ShavaBuild` bakes views to static HTML.
+**Notable behavior:** routes are sorted by path **specificity** before matching (static segments beat params); body reads are capped at 10 MiB; concurrency is limited by a semaphore (`503` when saturated); sessions expire after 7 days and `sweep()` prunes stale entries; the error handler configured on `Server`/`RouteRegistry` wraps controller failures via `FilterChain`.

@@ -4,10 +4,6 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Consumer;
 
-/**
- * Fluent CREATE TABLE builder: define tables in Java, no SQL migration files.
- * Column and TableBuilder live here because they are only ever used together.
- */
 public class Schema {
 
     private final Database db;
@@ -49,7 +45,6 @@ public class Schema {
 
         db.execute(sql);
 
-        // one statement per index
         for (String column : table.indexColumns()) {
             db.execute(
                 "CREATE INDEX IF NOT EXISTS %s_%s_idx ON %s (%s)".formatted(
@@ -62,7 +57,6 @@ public class Schema {
         }
     }
 
-    /** Validates and snake-cases a user-provided identifier. */
     private static String safe(String name, String what) {
         String snake = NamingUtils.toSnakeCase(name.trim());
 
@@ -73,11 +67,13 @@ public class Schema {
         return snake;
     }
 
-    /**
-     * One column definition; modifiers chain: t.string("title").notNull().unique().
-     */
-    public record Column(String name, String sqlType, boolean required, boolean uniqueKey, Object defaultValue) {
-
+    public record Column(
+        String name,
+        String sqlType,
+        boolean required,
+        boolean uniqueKey,
+        Object defaultValue
+    ) {
         public Column {
             if (!NamingUtils.isSafeIdentifier(name)) {
                 throw new DatabaseException("Invalid column name: " + name, null);
@@ -131,9 +127,6 @@ public class Schema {
         }
     }
 
-    /**
-     * Collects the column definitions for one table (the `t` in the lambda).
-     */
     public static class TableBuilder {
 
         private String primaryKeySql;
@@ -142,7 +135,8 @@ public class Schema {
         private final List<String> indexColumns = new ArrayList<>();
 
         public TableBuilder id(String name) {
-            this.primaryKeySql = NamingUtils.toSnakeCase(name) + " INTEGER PRIMARY KEY AUTOINCREMENT";
+            this.primaryKeySql =
+                NamingUtils.toSnakeCase(name) + " INTEGER PRIMARY KEY AUTOINCREMENT";
             return this;
         }
 

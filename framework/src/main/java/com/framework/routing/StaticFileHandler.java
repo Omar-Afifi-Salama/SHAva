@@ -16,7 +16,7 @@ public class StaticFileHandler {
         this.publicDir = publicDir;
     }
 
-    // resolves to a file in publicDir; null = not found
+    // resolves to a file in publicDir
     public Response serve(String requestPath) {
         try {
             Path baseDir = Path.of(publicDir).toAbsolutePath().normalize();
@@ -55,9 +55,11 @@ public class StaticFileHandler {
 
         try {
             String mimeType = Files.probeContentType(filePath);
+
             if (mimeType == null) {
                 return DEFAULT_MIME_TYPE;
             }
+
             return mimeType;
         } catch (IOException e) {
             return DEFAULT_MIME_TYPE;

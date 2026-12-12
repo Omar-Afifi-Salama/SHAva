@@ -12,7 +12,6 @@ import javax.sql.DataSource;
 
 public class Database {
 
-    /** Maps one ResultSet row to a value (a model object, or e.g. a count). */
     public interface RowMapper<T> {
         T map(ResultSet rs) throws SQLException;
     }
@@ -92,11 +91,13 @@ public class Database {
         }
     }
 
-    // --- ORM ---
     public <T> T save(T entity) {
         EntityMeta meta = EntityMeta.of(entity.getClass());
         Object idValue = meta.getIdValue(entity);
-        boolean isNew = idValue == null || (idValue instanceof Number n && n.longValue() == 0L);
+
+        boolean isNew = meta.isAutoIncrement()
+            ? idValue == null || (idValue instanceof Number n && n.longValue() == 0L)
+            : !idExists(meta, idValue);
 
         if (entity instanceof SaveHook hook) {
             hook.beforeSave();
@@ -115,8 +116,25 @@ public class Database {
         return entity;
     }
 
+    private boolean idExists(EntityMeta meta, Object idValue) {
+        String sql = "SELECT COUNT(*) FROM %s WHERE %s = ?".formatted(
+            meta.tableName(),
+            meta.idField().columnName()
+        );
+        return queryOne(sql, rs -> rs.getLong(1), idValue).orElse(0L) > 0;
+    }
+
     private void insert(Object entity, EntityMeta meta) {
-        ColumnValues cv = columnValues(entity, meta);
+        Object idValue = meta.getIdValue(entity);
+
+        if (!meta.isAutoIncrement() && idValue == null) {
+            throw new DatabaseException(
+                entity.getClass().getName() + " has a manual @Id — set it before save()",
+                null
+            );
+        }
+
+        ColumnValues cv = columnValues(entity, meta, !meta.isAutoIncrement());
 
         String sql = "INSERT INTO %s (%s) VALUES (%s)".formatted(
             meta.tableName(),
@@ -139,9 +157,13 @@ public class Database {
     }
 
     private void update(Object entity, EntityMeta meta, Object idValue) {
-        ColumnValues cv = columnValues(entity, meta);
+        ColumnValues cv = columnValues(entity, meta, false);
 
-        List<String> assignments = cv.columns().stream().map(c -> c + " = ?").toList();
+        List<String> assignments = cv
+            .columns()
+            .stream()
+            .map(c -> c + " = ?")
+            .toList();
 
         List<Object> params = new ArrayList<>(cv.values());
         params.add(idValue); // WHERE id = ?
@@ -155,14 +177,18 @@ public class Database {
         execute(sql, params.toArray());
     }
 
-    /** Column names + field values, shared by INSERT and UPDATE. */
-    private ColumnValues columnValues(Object entity, EntityMeta meta) {
+    private ColumnValues columnValues(Object entity, EntityMeta meta, boolean includeId) {
         List<String> columns = new ArrayList<>();
         List<Object> values = new ArrayList<>();
 
         for (EntityMeta.ColumnField col : meta.regularFields()) {
             columns.add(col.columnName());
             values.add(meta.getFieldValue(col, entity));
+        }
+
+        if (includeId) {
+            columns.add(meta.idField().columnName());
+            values.add(meta.getIdValue(entity));
         }
 
         return new ColumnValues(columns, values);

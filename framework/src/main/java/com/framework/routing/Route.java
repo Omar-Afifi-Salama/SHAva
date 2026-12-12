@@ -33,12 +33,22 @@ public class Route {
         this.filters = filters != null ? filters : Collections.emptyList();
     }
 
-    // finds by URL match, fills path params
+    // path shape match
+    public boolean matchesPath(String requestPath) {
+        return this.pathPattern.matcher(requestPath).matches();
+    }
+
+    // method match
+    public boolean matchesMethod(String method) {
+        if (this.httpMethod.equalsIgnoreCase(method)) {
+            return true;
+        }
+
+        return "GET".equals(this.httpMethod) && "HEAD".equalsIgnoreCase(method);
+    }
+
     public boolean matches(String method, String requestPath) {
-        return (
-            this.httpMethod.equalsIgnoreCase(method) &&
-            this.pathPattern.matcher(requestPath).matches()
-        );
+        return matchesMethod(method) && matchesPath(requestPath);
     }
 
     // :id -> {"id": "42"}
@@ -48,14 +58,13 @@ public class Route {
 
         if (matcher.matches()) {
             for (int i = 0; i < paramNames.size(); i++) {
-                // group 0 = full match
                 params.put(paramNames.get(i), matcher.group(i + 1));
             }
         }
+
         return params;
     }
 
-    // Getters
     public String getHttpMethod() {
         return httpMethod;
     }
