@@ -1,0 +1,58 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+
+    <modelVersion>4.0.0</modelVersion>
+
+    <parent>
+        <groupId>com.framework</groupId>
+        <artifactId>shava-parent</artifactId>
+        <version>0.1.0</version>
+    </parent>
+
+    <!-- This is the publishable artifact: the framework itself. -->
+    <artifactId>shava</artifactId>
+    <packaging>jar</packaging>
+
+    <name>SHAva Framework</name>
+    <description>A lightweight Express.js-style web framework for Java: annotation-driven
+        controllers and filters on the JDK's built-in HTTP server, a Mongoose-like mini-ORM
+        for SQL, and the .shava template language (React-style templating) with a static
+        site build tool.</description>
+    <url>https://github.com/Omar-Afifi-Salama/SHAva</url>
+
+    <licenses>
+        <license>
+            <name>Apache License, Version 2.0</name>
+            <url>https://www.apache.org/licenses/LICENSE-2.0.txt</url>
+        </license>
+    </licenses>
+
+    <developers>
+        <developer>
+            <id>omar</id>
+            <name>Omar Afifi</name>
+        </developer>
+        <developer>
+            <id>george</id>
+            <name>George Onsy</name>
+        </developer>
+    </developers>
+
+    <scm>
+        <url>https://github.com/Omar-Afifi-Salama/SHAva</url>
+        <connection>scm:git:git://github.com/Omar-Afifi-Salama/SHAva.git</connection>
+        <developerConnection>scm:git:ssh://github.com/Omar-Afifi-Salama/SHAva.git</developerConnection>
+    </scm>
+
+    <!-- Library-level dependencies only: the HTTP core is the JDK itself. -->
+    <dependencies>
+        <!-- JSON: parse request bodies + serialize responses -->
+        <dependency>
+            <groupId>com.google.code.gson</groupId>
+            <artifactId>gson</artifactId>
+            <version>2.11.0</version>
+        </dependency>
+    </dependencies>
+</project>

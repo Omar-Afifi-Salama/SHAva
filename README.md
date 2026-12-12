@@ -69,9 +69,11 @@ git clone <your-repo-url> shava && cd shava
 ./run_demo.sh
 ```
 
-`run_demo.sh` runs Maven (`mvn -q compile exec:java`), which compiles the project, resolves the SQLite JDBC driver, creates `shava.db` on first boot, seeds a demo user, and starts the server on port **3000**.
+`run_demo.sh` runs Maven (`mvn -q install`, then the demo), which builds the framework and demo modules, resolves the SQLite JDBC driver, creates `demo/shava.db` on first boot, seeds two demo users with a feed of posts, and starts the server on port **3000**.
 
 ### 2. Open the app
+
+> The build is **multi-module**: `framework/` is the publishable library (`com.framework:shava`), `demo/` is the SHAvaBook application. `run_demo.sh` builds both and runs the demo from `demo/` so its `views/`, `public/` and `shava.db` resolve there.
 
 ```
 http://localhost:3000
@@ -96,6 +98,16 @@ Try these flows from the demo:
 | `GET /css/style.css` | Static file served from `public/` |
 
 ### 3. Build your own app
+
+Add the framework dependency (once published, this resolves from Maven Central; today it resolves from `mvn install` in this repo):
+
+```xml
+<dependency>
+    <groupId>com.framework</groupId>
+    <artifactId>shava</artifactId>
+    <version>0.1.0</version>
+</dependency>
+```
 
 ```java
 import com.framework.data.Database;
@@ -528,6 +540,7 @@ else
 ### The build tool (React + Vite mode)
 
 ```bash
+cd demo
 mvn compile exec:java -Dmain.class=com.framework.view.ShavaBuild -Dexec.args="views dist"
 ```
 
@@ -575,50 +588,60 @@ POST /feed 302 6 ms - 0b
 
 ```
 SHAva/
-├── pom.xml                             # Maven build (compiler + exec + SQLite driver)
-├── run_demo.sh                         # mvn -q compile exec:java
-├── docs/                               # proposal, UML diagrams, .shava examples
+├── pom.xml                               # parent build: framework + demo modules
+├── run_demo.sh                           # mvn -q install, then run the demo from demo/
+├── docs/                                 # proposal, UML diagrams, .shava examples
 │   ├── PROPOSAL.md
 │   ├── UML.md
 │   └── example.shava
-├── public/                             # static assets (served automatically)
-│   ├── css/style.css
-│   └── js/app.js
-└── src/
-    └── main/java/
-        ├── com/framework/              # ← the SHAva framework
-        │   ├── annotations/
-        │   │   ├── http/               # @Controller, @Get, @Post, @Put,
-        │   │   │                       #   @Delete, @Patch, @Options, @Use
-        │   │   └── data/               # @Table, @Id
-        │   ├── data/                   # ← the model layer (the M)
-        │   │   ├── Model.java          # ActiveRecord-style base class
-        │   │   ├── Query.java          # fluent query builder
-        │   │   ├── Database.java       # JDBC wrapper + ORM operations
-        │   │   ├── EntityMeta.java     # cached per-class reflection metadata
-        │   │   ├── Mapper.java         # rows/form params → objects (+ BindException)
-        │   │   ├── SaveHook.java       # optional beforeSave/afterSave callbacks
-        │   │   ├── Schema.java         # CREATE TABLE builder (+ Column, TableBuilder)
-        │   │   ├── NamingUtils.java    # camelCase→snake_case + identifier checks
-        │   │   └── DatabaseException.java
-        │   ├── http/
-        │   │   ├── Server.java         # HttpServer wrapper: parse → dispatch → write
-        │   │   ├── Request.java        # null-safe request data + accessors
-        │   │   └── Response.java       # fluent response builder + factories
-        │   └── routing/
-        │       ├── RouteRegistry.java  # reflection scan, path regex, dispatch
-        │       ├── Route.java          # method + pattern + handler + filters
-        │       ├── Filter.java         # middleware interface
-        │       ├── FilterChain.java    # sequential filter execution → controller
-        │       └── StaticFileHandler.java
-        └── com/demo/                   # ← example application: SHAvaBook social feed
-            ├── Main.java               # DB setup, Model.use, Schema, seed, server
-            ├── auth/Session.java       # in-memory cookie sessions
-            ├── models/                 # User, Post, Comment, Vote, VoteTally
-            ├── controllers/            # Index, Auth, Feed, Post, Api controllers
-            ├── utils/Logging.java      # Morgan-style colored request logger
-            ├── filters/AuthFilter.java
-            └── util/Html.java
+├── vscode-shava/                         # VSCode syntax highlighting for .shava
+├── framework/                            # ← com.framework:shava — the publishable library
+│   ├── pom.xml                           # library metadata (license, scm, devs) + Gson dep
+│   └── src/main/java/com/framework/
+│       ├── annotations/
+│       │   ├── http/                     # @Controller, @Get, @Post, @Put,
+│       │   │                             #   @Delete, @Patch, @Options, @Use
+│       │   └── data/                     # @Table, @Id
+│       ├── data/                         # ← the model layer (the M)
+│       │   ├── Model.java                # ActiveRecord-style base class
+│       │   ├── Query.java                # fluent query builder
+│       │   ├── Database.java             # JDBC wrapper + ORM operations
+│       │   ├── EntityMeta.java           # cached per-class reflection metadata
+│       │   ├── Mapper.java               # rows/form params → objects (+ BindException)
+│       │   ├── SaveHook.java             # optional beforeSave/afterSave callbacks
+│       │   ├── Schema.java               # CREATE TABLE builder (+ Column, TableBuilder)
+│       │   ├── NamingUtils.java          # camelCase→snake_case + identifier checks
+│       │   └── DatabaseException.java
+│       ├── filters/
+│       │   └── Logging.java              # Morgan-style built-in request logger
+│       ├── http/
+│       │   ├── Server.java               # HttpServer wrapper: parse → dispatch → write
+│       │   ├── Request.java              # null-safe request data + accessors
+│       │   ├── Response.java             # fluent response builder + factories
+│       │   └── Sessions.java             # framework-level cookie sessions
+│       ├── routing/
+│       │   ├── RouteRegistry.java        # reflection scan, path regex, dispatch
+│       │   ├── Route.java                # method + pattern + handler + filters
+│       │   ├── Filter.java               # middleware interface
+│       │   ├── FilterChain.java          # sequential filter execution → controller
+│       │   └── StaticFileHandler.java
+│       └── view/                         # ← the .shava template language (the V)
+│           ├── Lexer.java                # indentation-based scanner
+│           ├── Parser.java               # tokens → AST (Ast.java)
+│           ├── Emitter.java              # AST + context → HTML (escaped)
+│           ├── ViewEngine.java           # file loading + component lookup
+│           ├── ErrorList.java            # all-at-once error reporting
+│           └── ShavaBuild.java           # .shava → static HTML CLI
+└── demo/                                 # ← SHAvaBook, the demo application (not published)
+    ├── pom.xml                           # depends on com.framework:shava
+    ├── src/main/java/com/demo/
+    │   ├── Main.java                     # DB setup, Model.use, Schema, seed, server
+    │   ├── models/                       # User, Post, Comment, Vote, VoteTally
+    │   ├── controllers/                  # Index, Auth, Feed, Post, Api controllers
+    │   ├── filters/AuthFilter.java
+    │   └── util/Html.java
+    ├── views/                            # .shava pages + components/
+    └── public/                           # css/style.css, js/app.js
 ```
 
 ---
@@ -701,4 +724,4 @@ Apache License 2.0 — see [LICENSE](LICENSE). Copyright 2026 Omar Afifi and Geo
 ## Requirements
 
 - **Java 21 or newer** — the framework uses pattern matching for `instanceof`, records, and text blocks.
-- **Maven 3.8+** (or any recent Maven) — `run_demo.sh` is just `mvn -q compile exec:java`. The SQLite JDBC driver and SLF4J are pulled automatically from Maven Central; there is nothing to install by hand.
+- **Maven 3.8+** (or any recent Maven) — `run_demo.sh` builds the multi-module project and runs the demo. The SQLite JDBC driver, SLF4J and Gson are pulled automatically from Maven Central; there is nothing to install by hand.
