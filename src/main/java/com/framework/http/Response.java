@@ -4,29 +4,37 @@ import java.nio.charset.StandardCharsets;
 import java.util.HashMap;
 import java.util.Map;
 
+import com.google.gson.Gson;
+
 public class Response {
 
+    public static final String DEFAULT_CONTENT_TYPE = "text/html; charset=UTF-8";
+
+    private static final Gson GSON = new Gson();
+
     private int statusCode = 200;
-    private String contentType = "text/html; charset=UTF-8";
-    private Map<String, String> headers = new HashMap<>();
+    private final Map<String, String> headers = new HashMap<>();
     private byte[] body = new byte[0];
 
     public Response() {}
 
     public Response(int statusCode, String contentType, byte[] body, Map<String, String> headers) {
         this.statusCode = statusCode;
-        this.contentType = contentType;
+
+        if (headers != null) {
+            this.headers.putAll(headers);
+        }
+
+        if (contentType != null) {
+            this.headers.put("Content-Type", contentType);
+        }
+
         this.body = body != null ? body : new byte[0];
-        this.headers = headers != null ? headers : new HashMap<>();
     }
 
     // Getters
     public int getStatusCode() {
         return statusCode;
-    }
-
-    public String getContentType() {
-        return contentType;
     }
 
     public Map<String, String> getHeaders() {
@@ -37,6 +45,11 @@ public class Response {
         return body;
     }
 
+    // Content-Type is just a header — this is a convenience view over the one map.
+    public String getContentType() {
+        return headers.getOrDefault("Content-Type", DEFAULT_CONTENT_TYPE);
+    }
+
     // Fluent Setters
     public Response setStatusCode(int statusCode) {
         this.statusCode = statusCode;
@@ -44,8 +57,7 @@ public class Response {
     }
 
     public Response setContentType(String contentType) {
-        this.contentType = contentType;
-        return this;
+        return setHeader("Content-Type", contentType);
     }
 
     // For binary data (images, files)
@@ -67,6 +79,24 @@ public class Response {
         return this;
     }
 
+    // --- Cookies ---
+
+    /** Session cookie with default attributes: name=value; Path=/. */
+    public Response setCookie(String name, String value) {
+        return setCookie(name, value, "Path=/");
+    }
+
+    /** Cookie with explicit attributes, e.g. "Path=/; HttpOnly" or "Path=/; Max-Age=0". */
+    public Response setCookie(String name, String value, String attributes) {
+        String cookie = name + "=" + value;
+
+        if (attributes != null && !attributes.isBlank()) {
+            cookie += "; " + attributes;
+        }
+
+        return setHeader("Set-Cookie", cookie);
+    }
+
     // Static Factory Helpers
     public static Response html(String html) {
         return new Response().setContentType("text/html; charset=UTF-8").setBody(html);
@@ -78,6 +108,11 @@ public class Response {
 
     public static Response json(String json) {
         return new Response().setContentType("application/json").setBody(json);
+    }
+
+    /** Serializes any object/map to JSON with proper escaping. */
+    public static Response json(Object value) {
+        return new Response().setContentType("application/json").setBody(GSON.toJson(value));
     }
 
     public static Response redirect(String url) {

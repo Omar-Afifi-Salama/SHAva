@@ -19,6 +19,7 @@ import com.framework.http.Request;
 import com.framework.http.Response;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 /**
@@ -67,13 +68,14 @@ public class NoteController {
         }
 
         Note n = note.get();
-        return Response.json(
-            "{\"status\": \"success\", \"note\": {\"id\": %d, \"title\": \"%s\", \"body\": \"%s\"}}".formatted(
-                n.getId(),
-                jsonEscape(n.getTitle()),
-                jsonEscape(n.getBody())
+        return Response.json(Map.of(
+            "status", "success",
+            "note", Map.of(
+                "id", n.getId(),
+                "title", n.getTitle(),
+                "body", n.getBody() == null ? "" : n.getBody()
             )
-        );
+        ));
     }
 
     // JSON API: delete via fetch() from app.js
@@ -83,7 +85,7 @@ public class NoteController {
         if (!deleted) {
             return Response.error(404, "Note not found");
         }
-        return Response.json("{\"status\": \"deleted\"}");
+        return Response.json(Map.of("status", "deleted"));
     }
 
     // --- Rendering ---
@@ -167,7 +169,7 @@ public class NoteController {
 
     private Query<Note> ownedNoteQuery(Request req) {
         int userId = Session.userId(req);
-        int noteId = parseId(req.getPathParam("id"));
+        int noteId = parseId(req.param("id")); // combined lookup: path -> query -> body
 
         return Model.query(Note.class).where("id", noteId).where("userId", userId);
     }
@@ -182,12 +184,5 @@ public class NoteController {
         } catch (NumberFormatException e) {
             return -1; // never matches a real id
         }
-    }
-
-    private String jsonEscape(String text) {
-        if (text == null) {
-            return "";
-        }
-        return text.replace("\\", "\\\\").replace("\"", "\\\"");
     }
 }

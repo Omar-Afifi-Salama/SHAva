@@ -32,12 +32,4 @@ public class Session {
     public static void destroy(String token) {
         LOGGED_IN_USERS.remove(token);
     }
-
-    public static String cookie(String token) {
-        return COOKIE_NAME + "=" + token + "; Path=/; HttpOnly";
-    }
-
-    public static String expiredCookie() {
-        return COOKIE_NAME + "=; Path=/; Max-Age=0";
-    }
 }

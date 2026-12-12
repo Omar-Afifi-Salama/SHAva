@@ -1,9 +1,16 @@
 package com.framework.http;
 
+import com.google.gson.Gson;
+import com.google.gson.JsonParseException;
+import com.google.gson.reflect.TypeToken;
+import java.lang.reflect.Type;
 import java.util.HashMap;
 import java.util.Map;
 
 public class Request {
+
+    private static final Gson GSON = new Gson();
+    private static final Type MAP_TYPE = new TypeToken<Map<String, Object>>() {}.getType();
 
     private final String path;
     private final String method;
@@ -89,6 +96,14 @@ public class Request {
         return bodyParams.get(key);
     }
 
+    /** Express-style combined lookup: path param -> query param -> body param. */
+    public String param(String key) {
+        String value = pathParams.get(key);
+        if (value == null) value = queryParams.get(key);
+        if (value == null) value = bodyParams.get(key);
+        return value;
+    }
+
     // --- Setters / Mutations ---
     public Request setHeader(String header, String value) {
         this.headers.put(header, value);
@@ -120,13 +135,17 @@ public class Request {
         return this;
     }
 
-    // JSON body; null for form requests
-    @SuppressWarnings("unchecked")
+    // JSON body; null for form requests or malformed JSON
     public Map<String, Object> jsonBody() {
         if (rawBody == null || rawBody.isBlank()) {
             return null;
         }
-        return (Map<String, Object>) com.framework.json.Json.parse(rawBody);
+
+        try {
+            return GSON.fromJson(rawBody, MAP_TYPE);
+        } catch (JsonParseException e) {
+            return null; // malformed JSON: same contract as a missing body
+        }
     }
 
     // filter -> controller state

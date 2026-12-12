@@ -72,7 +72,7 @@ public class AuthController {
         if (user.isPresent() && user.get().getPassword().equals(password)) {
             String token = Session.start(user.get().getId());
             return Response.redirect("/notes")
-                .setHeader("Set-Cookie", Session.cookie(token));
+                .setCookie(Session.COOKIE_NAME, token, "Path=/; HttpOnly");
         }
 
         return Response.redirect("/login?error=1");
@@ -99,7 +99,7 @@ public class AuthController {
 
         String token = Session.start(user.getId());
         return Response.redirect("/notes")
-            .setHeader("Set-Cookie", Session.cookie(token));
+            .setCookie(Session.COOKIE_NAME, token, "Path=/; HttpOnly");
     }
 
     @Post("/logout")
@@ -109,6 +109,6 @@ public class AuthController {
             Session.destroy(token);
         }
         return Response.redirect("/login")
-            .setHeader("Set-Cookie", Session.expiredCookie());
+            .setCookie(Session.COOKIE_NAME, "", "Path=/; Max-Age=0");
     }
 }

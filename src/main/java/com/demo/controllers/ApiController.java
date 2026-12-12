@@ -20,7 +20,7 @@ public class ApiController {
 
     @Get("/health")
     public Response health(Request req) {
-        return Response.json("{\"status\": \"ok\"}");
+        return Response.json(Map.of("status", "ok"));
     }
 
     // POST /api/login  body: {"username": "...", "password": "..."}
@@ -45,7 +45,7 @@ public class ApiController {
         Session session = Sessions.start();
         session.data().put("userId", user.get().getId());
 
-        return Response.json("{\"status\": \"logged in\", \"username\": \"" + username + "\"}")
+        return Response.json(Map.of("status", "logged in", "username", username))
             .setHeader("Set-Cookie", session.cookie());
     }
 
@@ -62,13 +62,13 @@ public class ApiController {
             return Response.error(401, "Session references a deleted user");
         }
 
-        return Response.json("{\"username\": \"" + user.get().getUsername() + "\"}");
+        return Response.json(Map.of("username", user.get().getUsername()));
     }
 
     @Post("/logout")
     public Response logout(Request req) {
         Sessions.destroy(req);
-        return Response.json("{\"status\": \"logged out\"}")
+        return Response.json(Map.of("status", "logged out"))
             .setHeader("Set-Cookie", Sessions.expiredCookie());
     }
 }

@@ -44,6 +44,7 @@ If you can compile Java, you can run a SHAva app.
 - **Filter / middleware pipeline** — class-level and method-level `@Use` filters, executed as an "onion" chain that can short-circuit requests
 - **Rich `Request` object** — headers, cookies, query params, and form-encoded body params, all null-safe with convenience lookups
 - **Fluent `Response` object** — `Response.html()`, `.json()`, `.text()`, `.redirect()`, `.error()` static factories plus chainable setters
+- **JSON support via Gson** — `req.jsonBody()` parses request bodies, `Response.json(anyObject)` serializes responses with proper escaping
 - **Static file serving** — automatic fallback to the `public/` directory with correct MIME types, cache headers, and directory-traversal protection
 
 **Model / data layer**
@@ -241,12 +242,13 @@ req.getCookie("session")
 req.getPathParam("id")
 req.getQueryParam("q")
 req.getBodyParam("title")
+req.param("id")          // Express-style: path param -> query param -> body param
 
 // Chainable mutators for filters to enrich the request
 req.setHeader("X-Custom", "value").setCookie("k", "v");
 ```
 
-Body handling assumes `application/x-www-form-urlencoded` (`key=value&key2=value2`); see the [Roadmap](#roadmap) for JSON/multipart plans.
+Form bodies are parsed as `application/x-www-form-urlencoded` (`key=value&key2=value2`). JSON request bodies are available via `req.jsonBody()` (parsed with Gson, returns `null` for form requests or malformed JSON); see the [Roadmap](#roadmap) for multipart plans.
 
 ### Response
 
@@ -255,7 +257,8 @@ Body handling assumes `application/x-www-form-urlencoded` (`key=value&key2=value
 ```java
 // Static factories
 Response.html("<h1>Hi</h1>")     // text/html; charset=UTF-8
-Response.json("{\"a\": 1}")      // application/json
+Response.json(Map.of("a", 1))    // application/json (serialized by Gson, escaped)
+Response.json("{\"a\": 1}")      // raw string, same content type
 Response.text("OK")              // text/plain; charset=UTF-8
 Response.redirect("/notes")      // 302 + Location header
 Response.error(404, "Not Found"); // minimal HTML error page
@@ -263,10 +266,16 @@ Response.error(404, "Not Found"); // minimal HTML error page
 // Fluent building
 Response res = new Response()
     .setStatusCode(201)
-    .setContentType("application/json")
+    .setHeader("Content-Type", "application/json")   // Content-Type is just a header
     .setHeader("Set-Cookie", "session=abc123; Path=/; HttpOnly")
     .setBody("{\"created\": true}");   // String or byte[] overload
+
+// Cookie helpers (Set-Cookie builder)
+Response.redirect("/notes").setCookie("session", token, "Path=/; HttpOnly");
+Response.redirect("/login").setCookie("session", "", "Path=/; Max-Age=0");
 ```
+
+The response has exactly one source of truth for headers: the `headers` map. `setContentType(...)` / `getContentType()` are convenience views over it (`Content-Type` is a header like any other), so filters reading `getHeaders()` see the complete picture — including the content type the server will send.
 
 Returning a `String` from a controller also works — the framework wraps it with `Response.html(...)`. Any other return type results in a 500 (`Unsupported Controller Return Type`), and a controller exception is caught and converted to a 500 error response — it will not crash the server.
 
@@ -611,7 +620,7 @@ SHAva/
 
 ## Design Principles
 
-1. **Zero-dependency HTTP core**: the JDK's built-in HTTP server powers the web layer with no third-party JARs; the model layer adds only a JDBC driver (SQLite for the demo).
+1. **Lean dependency core**: the JDK's built-in HTTP server powers the web layer; the only libraries are tools doing a real job — the SQLite JDBC driver, SLF4J, and Gson for JSON.
 2. **Convention over configuration**: `public/` for assets, base-path prefixing, automatic 404s, `String` → HTML, and `camelCase` fields → `snake_case` columns.
 3. **Fail loud at registration/startup, fail soft at runtime**: a bad controller, filter, or model (missing `@Id`, no no-arg constructor, unsafe identifier) throws immediately; a controller crash becomes a 500 response so the server survives.
 4. **Injection-safe by construction**: values are always `PreparedStatement` parameters; identifiers and SQL operators are whitelisted.
@@ -630,10 +639,10 @@ SHAva/
 - [x] Cookie-based sessions (in-memory, demo-level)
 - [ ] `multipart/form-data` + file upload parsing (binary bodies)
 - [ ] Configurable custom 404 / 500 handlers (`setNotFoundHandler`, `setErrorHandler`)
-- [ ] Framework-level session manager + `Response.setCookie(...)` helpers (currently in the demo)
+- [ ] Framework-level session manager (cookie helpers are done: `Response.setCookie(...)`)
 - [ ] Thread-pool / virtual-thread configuration on the underlying `HttpServer`
 - [ ] Built-in CORS + preflight (OPTIONS) handling
-- [ ] JSON body parsing (currently only urlencoded)
+- [x] JSON support via Gson: `req.jsonBody()` + `Response.json(Object)` serialization
 - [ ] Migrations (versioned `ALTER TABLE` support on top of `Schema`)
 - [ ] Relationships (`@HasMany` / `@BelongsTo` style helpers)
 
