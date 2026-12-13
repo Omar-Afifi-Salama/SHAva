@@ -12,9 +12,6 @@ import com.framework.http.Sessions.Session;
 import java.util.Map;
 import java.util.Optional;
 
-/**
- * JSON API endpoints: bodies, sessions, attributes.
- */
 @Controller("/api")
 public class ApiController {
 
@@ -23,7 +20,6 @@ public class ApiController {
         return Response.json(Map.of("status", "ok"));
     }
 
-    // POST /api/login  body: {"username": "...", "password": "..."}
     @Post("/login")
     public Response login(Request req) {
         Map<String, Object> body = req.jsonBody();
@@ -34,9 +30,7 @@ public class ApiController {
         String username = (String) body.get("username");
         String password = (String) body.get("password");
 
-        Optional<User> user = Model.query(User.class)
-            .where("username", username)
-            .first();
+        Optional<User> user = Model.query(User.class).where("username", username).first();
 
         if (user.isEmpty() || !user.get().getPassword().equals(password)) {
             return Response.error(401, "Invalid credentials");
@@ -45,9 +39,7 @@ public class ApiController {
         Session session = Sessions.start();
         session.data().put("userId", user.get().getId());
 
-        return session.attach(
-            Response.json(Map.of("status", "logged in", "username", username))
-        );
+        return session.attach(Response.json(Map.of("status", "logged in", "username", username)));
     }
 
     @Get("/whoami")

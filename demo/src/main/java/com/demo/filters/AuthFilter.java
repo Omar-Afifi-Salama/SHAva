@@ -6,9 +6,6 @@ import com.framework.http.Sessions;
 import com.framework.routing.Filter;
 import com.framework.routing.FilterChain;
 
-/**
- * Requires a logged-in user; redirects visitors to the login page.
- */
 public class AuthFilter implements Filter {
 
     @Override

@@ -24,47 +24,129 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
-/**
- * The feed: list posts (with votes and comments), create a post.
- * The M is a set of models; the V is views/feed.shava — the controller
- * only builds view-model maps in between.
- */
 @Controller("/feed")
 @Use({ Logging.class, AuthFilter.class })
 public class FeedController {
 
-    // @Get("/")
-    // public Response feed(Request req) {
-    //     int userId = userId(req);
-    //     List<Post> posts = Model.query(Post.class).orderByDesc("id").limit(20).get();
+    @Get("/")
+    public Response feed(Request req) {
+        int userId = userId(req);
+        List<Post> posts = Model.query(Post.class).orderByDesc("id").limit(20).get();
 
-    //     return Response.shava("feed.shava", Map.of(
-    //         "user", username(userId),
-    //         "posts", postCards(posts, userId)
-    //     ));
-    // }
+        StringBuilder cards = new StringBuilder();
+        for (Post post : posts) {
+            cards.append(postCardHtml(postCard(post, userId)));
+        }
+
+        String page = """
+            <!DOCTYPE html>
+            <html lang="en">
+            <head>
+                <meta charset="UTF-8">
+                <meta name="viewport" content="width=device-width, initial-scale=1.0">
+                <title>SHAvaBook</title>
+                <link rel="stylesheet" href="/css/style.css">
+            </head>
+            <body>
+                <header class="topbar">
+                    <span class="app-logo">SHAva<span class="logo-sub">Book</span></span>
+                    <div class="topbar-user">
+                        <span>%s</span>
+                        <form method="POST" action="/logout">
+                            <button type="submit" class="btn btn-ghost">Log out</button>
+                        </form>
+                    </div>
+                </header>
+
+                <main class="container">
+                    <section class="panel">
+                        <h2>What's on your mind?</h2>
+                        <form method="POST" action="/feed" class="stack">
+                            <textarea name="body" rows="3" placeholder="Share something..." required></textarea>
+                            <button class="btn btn-primary">Post</button>
+                        </form>
+                    </section>
+
+                    %s
+
+                    %s
+                </main>
+                <script src="/js/app.js"></script>
+            </body>
+            </html>
+            """.formatted(
+                Html.escape(username(userId)),
+                cards.toString(),
+                posts.isEmpty() ? "<p class='empty-state'>No posts yet. Be the first!</p>" : ""
+            );
+
+        return Response.html(page);
+    }
 
     @com.framework.annotations.http.Post("/")
     public Response create(Request req) {
         try {
-            Post post = Mapper.bind(Post.class, req.getBodyParams()); // @Required body
-            post.setUserId(userId(req)); // ownership from the session
+            Post post = Mapper.bind(Post.class, req.getBodyParams());
+            post.setUserId(userId(req));
             post.setCreatedAt(LocalDateTime.now().toString());
             post.save();
-        } catch (BindException e) {
-            // blank post: silently bounce back to the feed
-        }
+        } catch (BindException e) {}
         return Response.redirect("/feed");
     }
 
-    // --- View-model building (the bridge between models and .shava) ---
+    @SuppressWarnings("unchecked")
+    private String postCardHtml(Map<String, Object> card) {
+        String id = String.valueOf(card.get("id"));
+        String deleteButton = (Boolean) card.get("mine")
+            ? "<button class=\"btn btn-danger post-delete\" data-id=\"" + id + "\">Delete</button>"
+            : "";
 
-    private List<Map<String, Object>> postCards(List<Post> posts, int userId) {
-        List<Map<String, Object>> cards = new ArrayList<>();
-        for (Post post : posts) {
-            cards.add(postCard(post, userId));
+        StringBuilder commentHtml = new StringBuilder();
+        for (Map<String, Object> comment : (List<Map<String, Object>>) card.get("comments")) {
+            commentHtml.append("""
+                <div class="comment">
+                    <span class="comment-author">%s</span>
+                    <p class="comment-body">%s</p>
+                </div>
+                """.formatted(
+                    Html.escape((String) comment.get("author")),
+                    Html.escape((String) comment.get("body"))
+                ));
         }
-        return cards;
+
+        return """
+            <article class="post-card" data-id="%s">
+                <header class="post-head">
+                    <span class="post-author">%s</span>
+                    <time class="post-time">%s</time>
+                </header>
+                <p class="post-body">%s</p>
+                <footer class="post-actions">
+                    <button class="vote like" data-id="%s">Like %s</button>
+                    <button class="vote dislike" data-id="%s">Dislike %s</button>
+                    <span class="post-meta">%s comments</span>
+                    %s
+                </footer>
+                <div class="comments">
+                    %s
+                    <form method="POST" action="%s" class="stack">
+                        <input type="text" name="body" placeholder="Write a comment..." required>
+                        <button class="btn btn-secondary">Comment</button>
+                    </form>
+                </div>
+            </article>
+            """.formatted(
+                id,
+                Html.escape((String) card.get("author")),
+                Html.escape((String) card.get("time")),
+                Html.escape((String) card.get("body")),
+                id, card.get("likes"),
+                id, card.get("dislikes"),
+                card.get("commentCount"),
+                deleteButton,
+                commentHtml.toString(),
+                card.get("commentAction")
+            );
     }
 
     private Map<String, Object> postCard(Post post, int userId) {
@@ -99,8 +181,6 @@ public class FeedController {
         return card;
     }
 
-    /** Raw SQL + RowMapper lambda: the escape hatch below the ORM.
-     *  Note: raw SQL uses physical column names (snake_case) — no magic here. */
     private VoteTally tallyFor(int postId) {
         List<VoteTally> rows = Model.db().query(
             "SELECT post_id, " +
@@ -126,7 +206,6 @@ public class FeedController {
         return Model.find(User.class, userId).map(User::getUsername).orElse("unknown");
     }
 
-    /** The logged-in user's id (guaranteed present: AuthFilter guards every route). */
     private int userId(Request req) {
         return (Integer) Sessions.from(req).orElseThrow().data().get("userId");
     }

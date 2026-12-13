@@ -13,8 +13,8 @@ import com.framework.data.Database;
 import com.framework.data.Model;
 import com.framework.data.Schema;
 import com.framework.http.Server;
-import org.sqlite.SQLiteDataSource;
 import java.time.LocalDateTime;
+import org.sqlite.SQLiteDataSource;
 
 public class Main {
 
@@ -41,7 +41,7 @@ public class Main {
 
     private static Database createDatabase() {
         SQLiteDataSource dataSource = new SQLiteDataSource();
-        dataSource.setUrl("jdbc:sqlite:shava.db"); // file created next to pom.xml
+        dataSource.setUrl("jdbc:sqlite:shava.db");
         return new Database(dataSource);
     }
 
@@ -73,11 +73,10 @@ public class Main {
             t.id();
             t.integer("userId").notNull();
             t.integer("postId").notNull();
-            t.integer("value").notNull(); // +1 like, -1 dislike
+            t.integer("value").notNull();
         });
     }
 
-    /** A lively feed out of the box: two users, posts, comments and votes. */
     private static void seedDemoContent() {
         if (Model.query(User.class).where("username", "omar").exists()) return;
 
@@ -86,8 +85,14 @@ public class Main {
         User george = new User("george", "password123");
         george.save();
 
-        Post framework = post(omar, "SHAva 0.1 is out: annotation routes, a mini-ORM, and a .shava template language.");
-        Post templates = post(george, "Loving the .shava templates. Feels like React, but it is just Java.");
+        Post framework = post(
+            omar,
+            "SHAva 0.1 is out: annotation routes, a mini-ORM, and a .shava template language."
+        );
+        Post templates = post(
+            george,
+            "Loving the .shava templates. Feels like React, but it is just Java."
+        );
         Post sql = post(omar, "Raw SQL when you need it, ORM when you don't. Best of both worlds.");
 
         comment(george, framework, "Congrats! The all-at-once error reports are genius.");

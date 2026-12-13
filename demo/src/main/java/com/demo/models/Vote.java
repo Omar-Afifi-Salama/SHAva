@@ -4,10 +4,6 @@ import com.framework.annotations.data.Id;
 import com.framework.annotations.data.Table;
 import com.framework.data.Model;
 
-/**
- * One vote per user per post: value is +1 (like) or -1 (dislike).
- * The vote buttons toggle: same vote again removes it, the other switches it.
- */
 @Table("votes")
 public class Vote extends Model<Vote> {
 
@@ -16,7 +12,7 @@ public class Vote extends Model<Vote> {
 
     private int userId;
     private int postId;
-    private int value; // +1 like, -1 dislike
+    private int value;
 
     public Vote() {}
 

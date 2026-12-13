@@ -1,7 +1,3 @@
-// SHAvaBook welcome page: the first page rendered end-to-end by the
-// .shava pipeline (M -> C -> V). Context variables (users, posts,
-// comments) are injected from Java; text is emitted with yield.
-
 #div(class: 'auth-body') {
     #div(class: 'auth-card') {
         #h1(class: 'app-logo') {

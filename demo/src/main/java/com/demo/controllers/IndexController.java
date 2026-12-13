@@ -23,12 +23,16 @@ public class IndexController {
             return Response.redirect("/feed");
         }
 
-        // the M feeds the V: counts from the model layer become template globals
-        // (count() is a Java long; the template's int is Integer, so narrow here)
-        return Response.shava("welcome.shava", Map.of(
-            "users", (int) Model.query(User.class).count(),
-            "posts", (int) Model.query(Post.class).count(),
-            "comments", (int) Model.query(Comment.class).count()
-        ));
+        return Response.shava(
+            "welcome.shava",
+            Map.of(
+                "users",
+                (int) Model.query(User.class).count(),
+                "posts",
+                (int) Model.query(Post.class).count(),
+                "comments",
+                (int) Model.query(Comment.class).count()
+            )
+        );
     }
 }

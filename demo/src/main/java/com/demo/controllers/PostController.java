@@ -18,10 +18,6 @@ import java.time.LocalDateTime;
 import java.util.Map;
 import java.util.Optional;
 
-/**
- * Per-post actions: comment, vote (like/dislike, toggleable), delete.
- * Votes and deletion are JSON endpoints driven by fetch() in app.js.
- */
 @Controller("/posts")
 @Use({ Logging.class, AuthFilter.class })
 public class PostController {
@@ -29,18 +25,15 @@ public class PostController {
     @com.framework.annotations.http.Post("/:id/comments")
     public Response comment(Request req) {
         try {
-            Comment comment = Mapper.bind(Comment.class, req.getBodyParams()); // @Required body
+            Comment comment = Mapper.bind(Comment.class, req.getBodyParams());
             comment.setUserId(userId(req));
             comment.setPostId(parseId(req.param("id")));
             comment.setCreatedAt(LocalDateTime.now().toString());
             comment.save();
-        } catch (BindException e) {
-            // blank comment: back to the feed unchanged
-        }
+        } catch (BindException e) {}
         return Response.redirect("/feed");
     }
 
-    /** Body: {"vote": "like"} or {"vote": "dislike"} — same vote again removes it. */
     @com.framework.annotations.http.Post("/:id/vote")
     public Response vote(Request req) {
         Map<String, Object> body = req.jsonBody();
@@ -52,7 +45,9 @@ public class PostController {
         int postId = parseId(req.param("id"));
 
         Optional<Vote> existing = Model.query(Vote.class)
-            .where("postId", postId).where("userId", userId).first();
+            .where("postId", postId)
+            .where("userId", userId)
+            .first();
 
         if (existing.isEmpty()) {
             Vote vote = new Vote();
@@ -65,22 +60,21 @@ public class PostController {
 
         Vote vote = existing.get();
         if (vote.getValue() == value) {
-            vote.delete(); // toggle off
+            vote.delete();
             return Response.json(Map.of("status", "cleared"));
         }
 
-        vote.setValue(value); // switch like <-> dislike
+        vote.setValue(value);
         vote.save();
         return Response.json(Map.of("status", "switched", "value", value));
     }
 
-    /** Deletes the post and everything attached to it. */
     @Delete("/:id")
     public Response destroy(Request req) {
         int postId = parseId(req.param("id"));
         Optional<Post> post = Model.query(Post.class)
             .where("id", postId)
-            .where("userId", userId(req)) // you can only delete your own post
+            .where("userId", userId(req))
             .first();
 
         if (post.isEmpty()) {
@@ -97,11 +91,10 @@ public class PostController {
         try {
             return Integer.parseInt(rawId);
         } catch (NumberFormatException e) {
-            return -1; // never matches a real id
+            return -1;
         }
     }
 
-    /** The logged-in user's id (guaranteed present: AuthFilter guards every route). */
     private int userId(Request req) {
         return (Integer) Sessions.from(req).orElseThrow().data().get("userId");
     }
