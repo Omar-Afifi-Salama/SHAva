@@ -20,6 +20,7 @@ abstract class Lexer {
         Map.entry("for", TokenType.FOR),
         Map.entry("while", TokenType.WHILE),
         Map.entry("return", TokenType.RETURN),
+        Map.entry("yield", TokenType.YIELD),
         Map.entry("fn", TokenType.FUNCTION),
         Map.entry("str", TokenType.STRING_KEYWORD),
         Map.entry("int", TokenType.INT_KEYWORD),
@@ -40,7 +41,8 @@ abstract class Lexer {
     }
 
     protected void addLexError(ErrorType type, String message) {
-        lexErrors.add(new LexError(type, message, line, current));
+        int col = current - sourceCode.lastIndexOf('\n', current - 1);
+        lexErrors.add(new LexError(type, message, line, col));
     }
 
     protected boolean isDone() {
@@ -117,10 +119,6 @@ abstract class Lexer {
     }
 
     protected void lexString() {
-        if (isDone(current + 1)) {
-            return;
-        }
-
         int idx = sourceCode.indexOf('\'', current + 1);
         if (idx == -1) {
             addLexError(ErrorType.UNTERMINATED_TOKEN, "Unterminated string");
@@ -129,10 +127,10 @@ abstract class Lexer {
             return;
         }
 
-        countNewlines(current, idx);
         String contents = sourceCode.substring(current + 1, idx);
-        current = idx;
         addToken(TokenType.STRING, contents);
+        countNewlines(current, idx);
+        current = idx;
     }
 
     protected boolean isAlpha(char c) {

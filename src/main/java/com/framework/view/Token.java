@@ -33,7 +33,7 @@ enum TokenType {
     // Keywords
     IF, ELSE_IF, ELSE,
     FOR, WHILE,
-    RETURN,
+    RETURN, YIELD,
     FUNCTION,
 
     EOF

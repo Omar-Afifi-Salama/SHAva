@@ -32,7 +32,7 @@ final class Parser {
     );
 
     private Token peek(int num) {
-        return tokens.get(Math.min(current + num, listSize - 1));
+        return tokens.get(Math.max(0, Math.min(current + num, listSize - 1)));
     }
 
     private Token peek() {
@@ -181,7 +181,7 @@ final class Parser {
             };
             expectAndAdvance(TokenType.LEFT_PAREN);
             expectAndAdvance(TokenType.RIGHT_PAREN);
-            expr = new Convert(expr, target);
+            expr = new Cast(expr, target);
         }
         return expr;
     }
@@ -237,17 +237,15 @@ final class Parser {
     // Statements
     private Stmt statement() {
         return switch (peek().type()) {
-            case TokenType.STRING_KEYWORD, TokenType.INT_KEYWORD,
-                 TokenType.DOUBLE_KEYWORD, TokenType.BOOL_KEYWORD -> declaration();
-            case TokenType.IDENTIFIER -> next().type() == TokenType.LEFT_PAREN
-                    ? expectSemicolonAndAdvance(call())
-                    : expectSemicolonAndAdvance(assignment());
+            case TokenType.STRING_KEYWORD, TokenType.INT_KEYWORD, TokenType.DOUBLE_KEYWORD, TokenType.BOOL_KEYWORD, TokenType.VOID_KEYWORD -> declaration(); // void is rejected by valueType()
+            case TokenType.IDENTIFIER -> next().type() == TokenType.LEFT_PAREN ? expectSemicolonAndAdvance(call()) : expectSemicolonAndAdvance(assignment());
             case TokenType.HASHTAG -> tagStatement();
             case TokenType.LEFT_BRACE -> block();
             case TokenType.IF -> ifStatement();
             case TokenType.WHILE -> whileStatement();
             case TokenType.FOR -> forStatement();
             case TokenType.RETURN -> returnStatement();
+            case TokenType.YIELD -> yieldStatement();
             default -> throw error(peek(), "Expected statement");
         };
     }
@@ -337,6 +335,11 @@ final class Parser {
         return expectSemicolonAndAdvance(new Return(check(TokenType.SEMICOLON) ? null : expression()));
     }
 
+    private Yield yieldStatement() {
+        expectAndAdvance(TokenType.YIELD);
+        return expectSemicolonAndAdvance(new Yield(expression()));
+    }
+
     private Stmt tagStatement() {
         expectAndAdvance(TokenType.HASHTAG);
         String name = expectAndAdvance(TokenType.IDENTIFIER).lexeme();
@@ -355,11 +358,12 @@ final class Parser {
 
         Boolean isVoid = VoidTags.get(name);
 
-        if (isVoid) {
-            expectAndAdvance(TokenType.SEMICOLON);
+        if (isVoid != null && isVoid) {
+            expectSemicolonAndAdvance(null);
             return new VoidTag(name, attributes);
         }
-        return new ElementTag(name, attributes, block());
+
+        return new BlockTag(name, attributes, block());
     }
 
     // Function Call

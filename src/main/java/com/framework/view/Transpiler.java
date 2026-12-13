@@ -84,13 +84,10 @@ public final class Transpiler {
         Parser parser = new Parser(lexList.tokens());
         List<Stmt> stmts = parser.parse();
 
-        /*
         Resolver resolver = new Resolver(stmts);
         String transpiledCode = resolver.resolve();
 
         return transpiledCode;
-        */
-        return "";
     }
 
     public void write(Path filePath, String contents) throws IOException {

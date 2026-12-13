@@ -1,9 +1,5 @@
 package com.framework.view;
 
-import java.util.List;
-import java.util.ArrayList;
-import java.util.Map;
-
 final class CLexer extends Lexer {
     CLexer(String sourceCode) {
         super(sourceCode);
