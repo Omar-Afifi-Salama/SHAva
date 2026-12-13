@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Builds the framework + demo modules and runs the SHAvaBook demo server.
-# Serves on http://localhost:3000 from the demo/ directory so views/,
+# Serves on http://localhost:3000 from the shavabook/ directory so views/,
 # public/ and shava.db resolve there. Ctrl+C stops the server.
 
 set -euo pipefail
@@ -22,5 +22,5 @@ mvn -q install
 
 echo "Starting SHAvaBook on http://localhost:3000 (Ctrl+C to stop)"
 echo "Demo users: omar / password123, george / password123"
-cd demo
+cd shavabook
 exec mvn -q exec:java

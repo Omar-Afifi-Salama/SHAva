@@ -583,7 +583,7 @@ new Resolver(stmts, Map.of("users", 2));
       { sig: "known limitation", desc: "no lists or object access yet: the feed page cannot iterate model data from a template (scalars only, e.g. counts)" },
       { sig: "known limitation", desc: "to_int only casts from double; attribute values must be str; scope is global (only function params are restored after calls)" },
     ],
-    example: `// demo/views/welcome.shava (excerpt): rendered live by the framework
+    example: `// shavabook/views/welcome.shava (excerpt): rendered live by the framework
 #div(class: "stats") {
     #span(class: "stat") {
         #b() { yield users.to_str(); }

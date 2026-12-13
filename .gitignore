@@ -7,3 +7,5 @@ REWRITE_PLAN.md
 dist/
 .vscode/
 OOP_Java_Project_Guidelines.pdf
+node_modules/
+*.vsix

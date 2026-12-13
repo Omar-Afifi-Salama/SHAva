@@ -1,10 +1,11 @@
 {
   "name": "shava-syntax",
   "displayName": "SHAva (.shava) Syntax",
-  "description": "Syntax highlighting for SHAva .shava templates",
-  "version": "0.1.0",
+  "description": "Syntax highlighting for SHAva .shava templates: #tags with attributes, yield/if/while/fn control flow, str/int/double/bool types, postfix casts and // comments.",
+  "version": "0.2.0",
   "publisher": "shava",
   "engines": { "vscode": "^1.70.0" },
+  "categories": ["Programming Languages"],
   "contributes": {
     "languages": [
       {

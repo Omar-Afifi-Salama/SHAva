@@ -3,69 +3,106 @@
   "name": "SHAva",
   "scopeName": "source.shava",
   "patterns": [
-    { "include": "#front-matter" },
     { "include": "#comment" },
-    { "include": "#interpolation" },
-    { "include": "#control-flow" },
-    { "include": "#component-call" },
-    { "include": "#element" },
+    { "include": "#tag" },
+    { "include": "#cast" },
+    { "include": "#keywords" },
+    { "include": "#types" },
+    { "include": "#constants" },
+    { "include": "#numbers" },
+    { "include": "#string" },
+    { "include": "#operators" },
+    { "include": "#punctuation" },
     { "include": "#attributes" },
-    { "include": "#string" }
+    { "include": "#variables" }
   ],
   "repository": {
-    "front-matter": {
-      "comment": "raw --- blocks",
-      "begin": "^---$",
-      "end": "^---$",
-      "name": "meta.block.frontmatter.shava",
-      "patterns": [{ "include": "#string" }]
-    },
     "comment": {
-      "match": "#.*$",
-      "name": "comment.line.number-sign.shava"
-    },
-    "interpolation": {
-      "comment": "${...} — highlighted like JS template expressions",
-      "begin": "\\$\\{",
-      "end": "\\}",
-      "name": "meta.interpolation.shava",
       "patterns": [
-        { "include": "#path" }
+        { "match": "//.*$", "name": "comment.line.double-slash.shava" }
       ]
     },
-    "control-flow": {
-      "match": "^\\s*(for|if|else|in)(?=\\s|$)",
-      "captures": { "1": { "name": "keyword.control.flow.shava" } }
-    },
-    "component-call": {
-      "comment": "Capitalized name = component reference",
-      "match": "\\b[A-Z][A-Za-z0-9_]*\\b",
-      "name": "entity.name.type.component.shava"
-    },
-    "element": {
-      "comment": "lowercase element name at line start",
-      "match": "^\\s*\\b[a-z][a-z0-9-]*\\b",
-      "name": "entity.name.tag.shava"
+    "tag": {
+      "comment": "#div(...), void tags like #hr(), and block tags with { ... }",
+      "match": "(#)\\s*([a-zA-Z][a-zA-Z0-9_-]*)",
+      "captures": {
+        "1": { "name": "punctuation.definition.tag.shava" },
+        "2": { "name": "entity.name.tag.shava" }
+      }
     },
     "attributes": {
-      "comment": "key: value attribute pairs",
-      "begin": "([a-zA-Z][a-zA-Z0-9-]*)\\s*:",
-      "beginCaptures": { "1": { "name": "entity.other.attribute-name.shava" } },
-      "end": "(?=[),}\\n]|$)",
-      "patterns": [{ "include": "#string" }]
+      "comment": "name: value attribute pairs inside tag parentheses",
+      "match": "([a-zA-Z][a-zA-Z0-9_-]*)\\s*(:)",
+      "captures": {
+        "1": { "name": "entity.other.attribute-name.shava" },
+        "2": { "name": "punctuation.separator.key-value.shava" }
+      }
     },
-    "path": {
-      "comment": "dotted context paths (user.name)",
-      "match": "\\b[a-zA-Z][a-zA-Z0-9_-]*(\\.[a-zA-Z][a-zA-Z0-9_-]*)+\\b",
-      "name": "variable.other.dot-access.shava"
+    "cast": {
+      "comment": "postfix conversions: .to_str(), .to_int(), .to_double()",
+      "match": "(\\.)(to_str|to_int|to_double)(?=\\s*\\()",
+      "captures": {
+        "1": { "name": "punctuation.accessor.shava" },
+        "2": { "name": "support.function.builtin.shava" }
+      }
+    },
+    "keywords": {
+      "patterns": [
+        {
+          "comment": "control flow",
+          "match": "\\b(if|elif|else|for|while|return|yield|fn)\\b",
+          "name": "keyword.control.shava"
+        }
+      ]
+    },
+    "types": {
+      "match": "\\b(str|int|double|bool|void)\\b",
+      "name": "storage.type.shava"
+    },
+    "constants": {
+      "match": "\\b(true|false)\\b",
+      "name": "constant.language.shava"
+    },
+    "numbers": {
+      "patterns": [
+        { "match": "\\b\\d+\\.\\d+\\b", "name": "constant.numeric.float.shava" },
+        { "match": "\\b\\d+\\b", "name": "constant.numeric.integer.shava" }
+      ]
     },
     "string": {
-      "begin": "\"",
-      "end": "\"",
-      "name": "string.quoted.double.shava",
       "patterns": [
-        { "match": "\\\\[ntr\"\\\\]", "name": "constant.character.escape.shava" }
+        {
+          "begin": "'",
+          "end": "'",
+          "name": "string.quoted.single.shava",
+          "patterns": [{ "include": "#string-escape" }]
+        },
+        {
+          "begin": "\"",
+          "end": "\"",
+          "name": "string.quoted.double.shava",
+          "patterns": [{ "include": "#string-escape" }]
+        }
       ]
+    },
+    "string-escape": {
+      "comment": "backslash escapes recognized by the lexer: \\\\ \\\" \\' \\n",
+      "match": "\\\\(\\\\|\"|'|n)",
+      "name": "constant.character.escape.shava"
+    },
+    "operators": {
+      "match": "\\+\\+|-|-\\+|\\+=|-=|\\*\\*|[=+\\-*/<>!&|]",
+      "name": "keyword.operator.shava"
+    },
+    "punctuation": {
+      "patterns": [
+        { "match": "[{}()\\[\\],;.]", "name": "punctuation.shava" }
+      ]
+    },
+    "variables": {
+      "comment": "identifiers that are not something more specific",
+      "match": "\\b[a-z_][a-zA-Z0-9_]*\\b",
+      "name": "variable.other.shava"
     }
   }
 }

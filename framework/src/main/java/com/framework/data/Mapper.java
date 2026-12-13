@@ -177,9 +177,6 @@ public final class Mapper {
         if (targetType == boolean.class || targetType == Boolean.class) {
             return parseBoolean(value);
         }
-        if (targetType == boolean.class || targetType == Boolean.class) {
-            return parseBoolean(value);
-        }
 
         throw new BindException(
             "Cannot bind form value to unsupported field type: " + targetType.getName(),

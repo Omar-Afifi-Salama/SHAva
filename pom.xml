@@ -16,7 +16,7 @@
 
     <modules>
         <module>framework</module>
-        <module>demo</module>
+        <module>shavabook</module>
     </modules>
 
     <properties>

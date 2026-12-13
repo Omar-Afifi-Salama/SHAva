@@ -62,7 +62,7 @@ public class UserController {
 | Module | Artifact | Purpose |
 |---|---|---|
 | `framework/` | `com.framework:shava` | The library — HTTP, routing, model layer, sessions, logging |
-| `demo/` | `com.demo:shava-book` | SHAvaBook example app (not published) |
+| `shavabook/` | `com.shavabook:shavabook` | SHAvaBook example app (not published) |
 
 ## Documentation
 
