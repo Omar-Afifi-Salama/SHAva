@@ -1,11 +1,13 @@
 import { useParams, Link } from "react-router-dom";
 import { findClass, LAYERS, GITHUB_URL } from "../data/api";
+import { useTheme } from "../hooks/useTheme";
 import { Prism as SyntaxHighlighter } from "react-syntax-highlighter";
-import { oneDark } from "react-syntax-highlighter/dist/esm/styles/prism";
+import { oneDark, oneLight } from "react-syntax-highlighter/dist/esm/styles/prism";
 
-/** One class per page: ribbon-colored header, member table, highlighted example. */
+/** One class per page: layer ribbon, member tables, highlighted example. */
 export default function ClassDoc() {
   const { layer: layerId = "", className = "" } = useParams();
+  const { theme } = useTheme();
   const cls = findClass(layerId, className);
 
   if (!cls) {
@@ -33,8 +35,8 @@ export default function ClassDoc() {
           <span className="layer-badge" style={{ background: layer.color }}>{layer.id}</span>
           <h1>{cls.name}</h1>
           <span className="kind-cell">{cls.kind}</span>
-          {cls.internal && <span className="pill pill-internal">internal</span>}
-          {layer.inDevelopment && <span className="pill pill-dev">planned</span>}
+          {cls.internal && <span className="internal-label">(internal)</span>}
+          {layer.inDevelopment && <span className="dev-note">planned</span>}
         </div>
         <p className="tagline">{cls.purpose}</p>
         {cls.extends && <p className="meta">extends <code>{cls.extends}</code></p>}
@@ -83,7 +85,7 @@ export default function ClassDoc() {
         <h2>Example</h2>
         <SyntaxHighlighter
           language="java"
-          style={oneDark}
+          style={theme === "dark" ? oneDark : oneLight}
           customStyle={{ borderRadius: "12px", fontSize: "0.88rem" }}
         >
           {cls.example}
@@ -98,7 +100,7 @@ export default function ClassDoc() {
             .map((c) => (
               <Link key={c.name} to={`/docs/${layer.id.toLowerCase()}/${c.name.toLowerCase()}`} className="pill-link">
                 {c.name}
-                {c.internal && <span className="pill pill-internal">internal</span>}
+                {c.internal && <span className="internal-label"> (internal)</span>}
               </Link>
             ))}
         </div>

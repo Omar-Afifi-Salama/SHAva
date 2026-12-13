@@ -12,7 +12,7 @@ export default function DocsHome() {
         <h1>API reference</h1>
         <p className="tagline">
           Everything in the framework, grouped by MVC layer. Classes marked{" "}
-          <span className="pill pill-internal">internal</span> are framework machinery —
+          <span className="internal-label">(internal)</span> are framework machinery —
           you use them indirectly, through the public API.
         </p>
       </header>
@@ -22,7 +22,7 @@ export default function DocsHome() {
           <div className="layer-head">
             <span className="layer-badge" style={{ background: layer.color }}>{layer.id}</span>
             <h2>{layer.name}</h2>
-            {layer.inDevelopment && <span className="pill pill-dev">in development</span>}
+            {layer.inDevelopment && <span className="dev-note">in development</span>}
           </div>
           <p className="layer-tagline">{layer.tagline}</p>
 
@@ -41,7 +41,7 @@ export default function DocsHome() {
                     <Link to={`/docs/${layer.id.toLowerCase()}/${cls.name.toLowerCase()}`} className="class-link">
                       {cls.name}
                     </Link>
-                    {cls.internal && <span className="pill pill-internal">internal</span>}
+                    {cls.internal && <span className="internal-label"> (internal)</span>}
                   </td>
                   <td className="kind-cell">{cls.kind}</td>
                   <td>{cls.purpose}</td>

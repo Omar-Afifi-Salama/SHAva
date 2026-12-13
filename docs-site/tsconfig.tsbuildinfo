@@ -1,1 +1,1 @@
-{"root":["./src/App.tsx","./src/main.tsx","./src/components/Layout.tsx","./src/data/api.ts","./src/pages/ClassDoc.tsx","./src/pages/DocsHome.tsx","./src/pages/Landing.tsx"],"version":"5.9.3"}
+{"root":["./src/App.tsx","./src/main.tsx","./src/components/Layout.tsx","./src/components/Logos.tsx","./src/components/Navbar.tsx","./src/data/api.ts","./src/hooks/useTheme.tsx","./src/pages/ClassDoc.tsx","./src/pages/DocsHome.tsx","./src/pages/Landing.tsx"],"version":"5.9.3"}

@@ -1,8 +1,8 @@
 import { Routes, Route } from "react-router-dom";
 import Layout from "./components/Layout";
-import Landing from "./pages/Landing.jsx";
-import DocsHome from "./pages/DocsHome.jsx";
-import ClassDoc from "./pages/ClassDoc.jsx";
+import Landing from "./pages/Landing";
+import DocsHome from "./pages/DocsHome";
+import ClassDoc from "./pages/ClassDoc";
 
 export default function App() {
   return (
