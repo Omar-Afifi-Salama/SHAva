@@ -1,0 +1,70 @@
+int x = 5;
+double y = 3.0;
+str title = 'yes';
+
+// test
+bool b = true;
+bool b2 = false;
+str s = 'yes';
+
+int fn increment_and_return(int x) {
+     x += 1;
+     return x;
+}
+
+void fn increment() {
+    x += 1;
+}
+
+// more testing
+#div() {
+    increment();
+    #h1() {
+        increment();
+        yield increment_and_return(x).to_str();
+    }
+    yield x.to_str();
+}
+
+for (int i = 0; i < 5; i += 1) {
+    increment();
+}
+
+int i = 0;
+while (i < 5) {
+    increment();
+    i += 1;
+}
+
+if (5 > 4) {
+    increment();
+}
+
+if (4 > 5) {
+    increment();
+} elif (10 > 2) {
+    increment();
+    increment();
+}
+
+if (4 > 5) {
+    increment();
+} elif (10 <= 2) {
+    increment();
+} else {
+    increment();
+    increment();
+    increment();
+}
+
+if (b2 == false) {
+    #strong(class: 'abc') {
+        int i = 0;
+        for (i = 0; i < 5; i += 1) {
+            #li() {}
+        }
+    }
+}
+
+#script() {yield x.to_str();}
+#li() {#ul() {yield title;}}
