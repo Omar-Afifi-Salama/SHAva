@@ -1,12 +1,17 @@
 package com.demo.controllers;
 
+import com.demo.models.Comment;
+import com.demo.models.Post;
+import com.demo.models.User;
 import com.framework.annotations.http.Controller;
 import com.framework.annotations.http.Get;
 import com.framework.annotations.http.Use;
+import com.framework.data.Model;
 import com.framework.filters.Logging;
 import com.framework.http.Request;
 import com.framework.http.Response;
 import com.framework.http.Sessions;
+import java.util.Map;
 
 @Controller("/")
 @Use(Logging.class)
@@ -18,27 +23,12 @@ public class IndexController {
             return Response.redirect("/feed");
         }
 
-        String html = """
-        <!DOCTYPE html>
-        <html lang="en">
-        <head>
-            <meta charset="UTF-8">
-            <meta name="viewport" content="width=device-width, initial-scale=1.0">
-            <title>SHAvaBook</title>
-            <link rel="stylesheet" href="/css/style.css">
-        </head>
-        <body class="auth-body">
-            <main class="auth-card">
-                <h1 class="app-logo">SHAva<span>Book</span></h1>
-                <p class="tagline">A tiny social feed running on the SHAva framework.</p>
-                <a class="btn btn-primary" href="/login">Log in</a>
-                <p class="hint">Demo users: omar / password123 &nbsp; george / password123</p>
-            </main>
-            <script src="/js/app.js"></script>
-        </body>
-        </html>
-        """;
-
-        return Response.html(html);
+        // the M feeds the V: counts from the model layer become template globals
+        // (count() is a Java long; the template's int is Integer, so narrow here)
+        return Response.shava("welcome.shava", Map.of(
+            "users", (int) Model.query(User.class).count(),
+            "posts", (int) Model.query(Post.class).count(),
+            "comments", (int) Model.query(Comment.class).count()
+        ));
     }
 }

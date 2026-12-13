@@ -354,3 +354,24 @@ textarea {
 .logo-sub {
     color: #f5f467;
 }
+
+/* --- welcome page stats (rendered by .shava) --- */
+
+.stats {
+    display: flex;
+    gap: 18px;
+    justify-content: center;
+    margin: 16px 0 20px;
+}
+
+.stat {
+    background: #f0f2f5;
+    border-radius: 10px;
+    padding: 8px 16px;
+    color: #1c1e21;
+    font-size: 0.95rem;
+}
+
+.stat b {
+    color: #1877f2;
+}

@@ -6,6 +6,7 @@ import java.nio.file.Path;
 import java.nio.file.Files;
 import java.nio.file.attribute.BasicFileAttributes;
 import java.util.List;
+import java.util.Map;
 
 enum BinaryUnit {
     B("B", 1L),
@@ -28,15 +29,26 @@ enum LexType {
 
 public final class Transpiler {
     private final String sourceCode;
+    private final Map<String, Object> globals;
     private static final BinaryUnit MAX_FILE_SIZE_UNIT = BinaryUnit.MiB; // get unit size as enum
     private static final int MAX_FILE_SIZE_AMOUNT = 16; // get amount of above size
     private static final long MAX_FILE_SIZE_BYTES = MAX_FILE_SIZE_AMOUNT * MAX_FILE_SIZE_UNIT.bytes; // get total size
 
     public Transpiler(String sourceCode) {
+        this(sourceCode, null);
+    }
+
+    /** Globals seeded into the template's variable scope by the Resolver. */
+    public Transpiler(String sourceCode, Map<String, Object> globals) {
         this.sourceCode = Objects.requireNonNull(sourceCode, "Source code cannot be null");
+        this.globals = globals == null ? Map.of() : globals;
     }
 
     public static Transpiler fromFile(Path filePath) throws IOException {
+        return fromFile(filePath, null);
+    }
+
+    public static Transpiler fromFile(Path filePath, Map<String, Object> globals) throws IOException {
         Objects.requireNonNull(filePath, "File path cannot be null");
 
         Path absPath = filePath.toRealPath();
@@ -51,7 +63,7 @@ public final class Transpiler {
             throw new IOException("File " + absPath + " exceeds maximum size limit of " + MAX_FILE_SIZE_AMOUNT + " " + MAX_FILE_SIZE_UNIT.label);
         }
 
-        return new Transpiler((Files.readString(absPath)));
+        return new Transpiler((Files.readString(absPath)), globals);
     }
 
     public static Transpiler fromFile(String filename) throws IOException {
@@ -61,6 +73,11 @@ public final class Transpiler {
             throw new IllegalArgumentException("Filename cannot be blank");
         }
         return Transpiler.fromFile(Path.of(filename));
+    }
+
+    /** Transpiles with the default lexer and the configured globals. */
+    public String transpile() {
+        return transpile(LexType.CLexer);
     }
 
     public String transpile(LexType type) {
@@ -84,7 +101,7 @@ public final class Transpiler {
         Parser parser = new Parser(lexList.tokens());
         List<Stmt> stmts = parser.parse();
 
-        Resolver resolver = new Resolver(stmts);
+        Resolver resolver = new Resolver(stmts, globals);
         String transpiledCode = resolver.resolve();
 
         return transpiledCode;

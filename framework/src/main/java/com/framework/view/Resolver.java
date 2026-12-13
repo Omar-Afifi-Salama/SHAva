@@ -17,6 +17,14 @@ final class Resolver {
         this.stmts = stmts;
     }
 
+    /** Initial global variables seeded from the host (Java) side, e.g. model data. */
+    Resolver(List<Stmt> stmts, Map<String, Object> globals) {
+        this.stmts = stmts;
+        if (globals != null) {
+            variables.putAll(globals);
+        }
+    }
+
     // carries a return or yield up the stack
     private static final class Signal extends RuntimeException {
         final boolean isYield;

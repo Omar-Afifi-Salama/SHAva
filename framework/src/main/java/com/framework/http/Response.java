@@ -1,7 +1,9 @@
 package com.framework.http;
 
+import com.framework.view.Transpiler;
 import com.google.gson.Gson;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Path;
 import java.util.Map;
 import java.util.TreeMap;
 
@@ -106,6 +108,17 @@ public class Response {
 
     public static Response redirect(String url) {
         return new Response().setStatusCode(302).setHeader("Location", url);
+    }
+
+    /** Renders a .shava template through the view pipeline; the context map seeds template globals. */
+    public static Response shava(String viewName, Map<String, Object> context) {
+        try {
+            Transpiler transpiler = Transpiler.fromFile(Path.of("views", viewName), context);
+            return html(transpiler.transpile());
+        } catch (Exception e) {
+            String message = e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage();
+            return html("<h1>Template error</h1><pre>" + escape(message) + "</pre>").setStatusCode(500);
+        }
     }
 
     public static Response error(int code, String message) {
