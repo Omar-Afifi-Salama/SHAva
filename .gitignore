@@ -9,3 +9,5 @@ dist/
 OOP_Java_Project_Guidelines.pdf
 node_modules/
 *.vsix
+dist
+node_modules
