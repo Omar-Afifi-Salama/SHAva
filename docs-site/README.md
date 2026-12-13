@@ -19,7 +19,7 @@ pnpm run build      # type-checks (tsc) and outputs static files to dist/
 
 1. Push this repo to GitHub.
 2. On [vercel.com](https://vercel.com), click **Add New → Project** and import the repo.
-3. Set **Root Directory** to `docs-site` — `vercel.json` pins the build command and output directory.
+3. Set **Root Directory** to `docs-site`; `vercel.json` pins the build command and output directory.
 4. Deploy (Vercel auto-detects pnpm).
 
 Or with the CLI:

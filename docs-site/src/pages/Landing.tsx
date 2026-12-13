@@ -17,7 +17,7 @@ export default function Landing() {
           Building the future of <span className="java-orange">Java</span> frameworks
         </h1>
         <p className="tagline">
-          An Express.js-style web framework for Java — annotation controllers, a
+          An Express.js-style web framework for Java: annotation controllers, a
           Mongoose-like mini-ORM, built on the JDK's built-in HTTP server. JSON via Gson.
         </p>
         <div className="hero-actions">

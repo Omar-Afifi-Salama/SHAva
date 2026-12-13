@@ -12,7 +12,7 @@ export default function DocsHome() {
         <h1>API reference</h1>
         <p className="tagline">
           Everything in the framework, grouped by MVC layer. Classes marked{" "}
-          <span className="internal-label">(internal)</span> are framework machinery —
+          <span className="internal-label">(internal)</span> are framework machinery:
           you use them indirectly, through the public API.
         </p>
       </header>

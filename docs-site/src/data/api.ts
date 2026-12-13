@@ -15,7 +15,7 @@ export interface ClassInfo {
   name: string;
   layer: LayerId;
   kind: "class" | "interface" | "abstract class" | "utility" | "annotation";
-  /** framework machinery — not part of the user-facing API */
+  /** framework machinery; not part of the user-facing API */
   internal?: boolean;
   purpose: string;
   fields: Member[];
@@ -36,7 +36,7 @@ export interface Layer {
 }
 
 /* ------------------------------------------------------------------ */
-/* C — the controller/web layer                                        */
+/* C: the controller/web layer                                        */
 /* ------------------------------------------------------------------ */
 
 const C_CLASSES: ClassInfo[] = [
@@ -101,7 +101,7 @@ public Response vote(Request req) {
     name: "Response",
     layer: "C",
     kind: "class",
-    purpose: "Fluent response builder with static factories. One headers map — Content-Type is just a header.",
+    purpose: "Fluent response builder with static factories. One headers map; Content-Type is just a header.",
     fields: [
       { sig: "DEFAULT_CONTENT_TYPE : String", desc: "text/html; charset=UTF-8" },
       { sig: "statusCode : int = 200", desc: "HTTP status" },
@@ -164,7 +164,7 @@ public class FeedController {
     name: "Filter",
     layer: "C",
     kind: "interface",
-    purpose: "Middleware interface — wrap the chain, observe requests and responses, or short-circuit.",
+    purpose: "Middleware interface: wrap the chain, observe requests and responses, or short-circuit.",
     fields: [],
     methods: [
       { sig: "doFilter(req : Request, chain : FilterChain) : Response", desc: "call chain.next(req) to continue, or return your own Response to stop" },
@@ -192,7 +192,7 @@ public class FeedController {
       { sig: "setNotFoundHandler(handler)", desc: "custom 404" },
       { sig: "setErrorHandler(handler)", desc: "custom 500" },
     ],
-    example: `// Internal machinery — configured through Server, not directly:
+    example: `// Internal machinery: configured through Server, not directly:
 server.registerControllers(UserController.class);`,
   },
   {
@@ -209,7 +209,7 @@ server.registerControllers(UserController.class);`,
       { sig: "matches(method, path) : boolean", desc: "method + path check" },
       { sig: "extractPathParams(path) : Map<String, String>", desc: "/posts/:id -> {id: 42}" },
     ],
-    example: `// Internal machinery — created by RouteRegistry during @Controller scanning.`,
+    example: `// Internal machinery: created by RouteRegistry during @Controller scanning.`,
   },
   {
     name: "FilterChain",
@@ -224,7 +224,7 @@ server.registerControllers(UserController.class);`,
     methods: [
       { sig: "next(req : Request) : Response", desc: "advance to the next filter or the controller" },
     ],
-    example: `// Internal machinery — filters receive it as their second argument.`,
+    example: `// Internal machinery: filters receive it as their second argument.`,
   },
   {
     name: "StaticFileHandler",
@@ -238,13 +238,13 @@ server.registerControllers(UserController.class);`,
     methods: [
       { sig: "serve(requestPath : String) : Response", desc: "file response, or null to trigger 404" },
     ],
-    example: `// Internal machinery — put files in public/ and they are served automatically:
+    example: `// Internal machinery: put files in public/ and they are served automatically:
 // public/css/style.css -> GET /css/style.css`,
   },
 ];
 
 /* ------------------------------------------------------------------ */
-/* M — the model layer                                                 */
+/* M: the model layer                                                 */
 /* ------------------------------------------------------------------ */
 
 const M_CLASSES: ClassInfo[] = [
@@ -252,7 +252,7 @@ const M_CLASSES: ClassInfo[] = [
     name: "Model",
     layer: "M",
     kind: "abstract class",
-    purpose: "ActiveRecord base class — instances know how to save and delete themselves.",
+    purpose: "ActiveRecord base class; instances know how to save and delete themselves.",
     extends: "Model<T>",
     fields: [
       { sig: "defaultDb$ : Database", desc: "set once with Model.use(db)" },
@@ -294,7 +294,7 @@ user.delete();            // DELETE WHERE id = ?`,
       { sig: "delete(entity) : boolean", desc: "ORM delete by @Id" },
       { sig: "findById(type, id) : Optional<T>", desc: "ORM SELECT by id" },
       { sig: "from(type) : Query<T>", desc: "fluent builder entry" },
-      { sig: "RowMapper<T>.map(rs : ResultSet) : T", desc: "functional interface — one lambda per query" },
+      { sig: "RowMapper<T>.map(rs : ResultSet) : T", desc: "functional interface; one lambda per query" },
     ],
     example: `// raw SQL with a row-mapper lambda (the escape hatch below the ORM):
 List<VoteTally> rows = db.query(
@@ -307,7 +307,7 @@ List<VoteTally> rows = db.query(
     name: "Query",
     layer: "M",
     kind: "class",
-    purpose: "Fluent query builder — conditions accumulate, nothing runs until a terminal call.",
+    purpose: "Fluent query builder; conditions accumulate, nothing runs until a terminal call.",
     fields: [
       { sig: "selectColumns : String = *", desc: "projection" },
       { sig: "whereClauses / params / orderClauses", desc: "accumulated parts" },
@@ -354,7 +354,7 @@ public Response create(Request req) {
     name: "Schema",
     layer: "M",
     kind: "class",
-    purpose: "Fluent CREATE TABLE builder — tables defined in Java, no SQL migration files.",
+    purpose: "Fluent CREATE TABLE builder; tables defined in Java, no SQL migration files.",
     fields: [],
     methods: [
       { sig: "createTableIfNotExists(name, lambda) : void", desc: "idempotent table creation" },
@@ -405,7 +405,7 @@ NamingUtils.isSafeIdentifier("user; DROP"); // false`,
     layer: "M",
     kind: "class",
     internal: true,
-    purpose: "Scans a model class once (table name, @Id, columns) and caches it — the single source of reflection metadata.",
+    purpose: "Scans a model class once (table name, @Id, columns) and caches it: the single source of reflection metadata.",
     fields: [
       { sig: "tableName / idField / autoIncrement / regularFields", desc: "cached per class" },
     ],
@@ -413,7 +413,7 @@ NamingUtils.isSafeIdentifier("user; DROP"); // false`,
       { sig: "of(type)$ : EntityMeta", desc: "cached factory" },
       { sig: "getIdValue / setIdValue / getFieldValue", desc: "reflective access" },
     ],
-    example: `// Internal machinery — EntityMeta.of(User.class) is called by Database, Query and Mapper.`,
+    example: `// Internal machinery: EntityMeta.of(User.class) is called by Database, Query and Mapper.`,
   },
   {
     name: "DatabaseException",
@@ -430,7 +430,7 @@ NamingUtils.isSafeIdentifier("user; DROP"); // false`,
 ];
 
 /* ------------------------------------------------------------------ */
-/* V — the view layer (in development)                                 */
+/* V: the view layer (in development)                                 */
 /* ------------------------------------------------------------------ */
 
 const V_CLASSES: ClassInfo[] = [
@@ -485,21 +485,21 @@ export const LAYERS: Layer[] = [
     id: "C",
     name: "Controller layer",
     color: "#58a6ff",
-    tagline: "HTTP, routing, middleware, sessions — the C in MVC.",
+    tagline: "HTTP, routing, middleware, sessions: the C in MVC.",
     classes: C_CLASSES,
   },
   {
     id: "M",
     name: "Model layer",
     color: "#3fb950",
-    tagline: "ActiveRecord models, fluent queries, schema builder — the M in MVC.",
+    tagline: "ActiveRecord models, fluent queries, schema builder: the M in MVC.",
     classes: M_CLASSES,
   },
   {
     id: "V",
     name: "View layer",
     color: "#f5f467",
-    tagline: "A compiled template language with C-style logic — in development.",
+    tagline: "A compiled template language with C-style logic, in development.",
     inDevelopment: true,
     classes: V_CLASSES,
   },
