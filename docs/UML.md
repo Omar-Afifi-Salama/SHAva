@@ -1,6 +1,6 @@
-# SHAva Framework — UML (M + C)
+# SHAva Framework — UML (M + C + V)
 
-Class diagrams of the framework, **M and C layers**, with every attribute and method as of the current code. (The view layer is being rebuilt separately and will get its own diagram.) Rendered with Mermaid — native on GitHub.
+Class diagrams of the framework with every attribute and method as of the current code, one per MVC layer. Rendered with Mermaid — native on GitHub.
 
 Notation: `$` = static, `<<interface>>` / `<<abstract>>` = stereotype, `-` private, `+` public.
 
@@ -365,3 +365,114 @@ classDiagram
 **Annotations:** `@Controller("/base")` · `@Get / @Post / @Put / @Delete / @Patch / @Options("path")` · `@Use({Filter.class})` — class or method level.
 
 **Notable behavior:** routes are sorted by path **specificity** before matching (static segments beat params); body reads are capped at 10 MiB; concurrency is limited by a semaphore (`503` when saturated); sessions expire after 7 days and `sweep()` prunes stale entries; the error handler configured on `Server`/`RouteRegistry` wraps controller failures via `FilterChain`.
+
+## V — the view layer (`view`)
+
+```mermaid
+classDiagram
+    direction TB
+
+    class Transpiler {
+        -MAX_FILE_SIZE_BYTES$ : long = 16 MiB
+        -sourceCode : String
+        -globals : Map
+        +Transpiler(source : String)
+        +Transpiler(source : String, globals : Map)
+        +fromFile(path : Path)$ Transpiler
+        +fromFile(path : Path, globals : Map)$ Transpiler
+        +transpile()$ String
+        +transpile(type : LexType)$ String
+        +write(path : Path)$ void
+        +write(filename : String)$ void
+    }
+
+    class Main {
+        +main(args : String[])$ void
+    }
+
+    class Lexer {
+        <<abstract>>
+        -keywords$ : Map
+        -sourceCode : String
+        -codeLength : int
+        -tokens : List
+        -lexErrors : List
+        -current : int
+        -line : int
+        +lex()* LexList
+        -lexNumber() void
+        -lexString() void
+        -lexIdentifier() void
+        -addLexError(type, message) void
+        -countNewlines(from, to) void
+    }
+
+    class CLexer {
+        +lex() LexList
+    }
+
+    class Token {
+        +TokenType enum : punctuation, operators, keywords, values
+        +VarType enum : STRING, INT, DOUBLE, BOOL, VOID
+        +Token record : type, lexeme, line
+        +LexError record : error, message, line, col
+        +LexList record : tokens, errors
+    }
+
+    class AST {
+        +Expr interface : Literal, Variable, Unary, Binary, Cast, Call
+        +Stmt interface : Declaration, FunctionDeclaration, Assignment, Block, If, While, Return, Yield, VoidTag, BlockTag, Call
+        +Parameter record : type, name
+        +TagAttribute record : name, val
+    }
+
+    class Parser {
+        -VoidTags$ : Map
+        -tokens : List
+        -current : int
+        +parse() List~Stmt~
+        -expression() Expr
+        -statement() Stmt
+        -declaration() Declaration
+        -function() FunctionDeclaration
+        -tagStatement() Stmt
+        -call() Call
+        -forStatement() Block
+        -ifStatement() If
+    }
+
+    class Resolver {
+        -stmts : List
+        -html : StringBuilder
+        -variables : Map
+        -functions : Map
+        -depth : int
+        -Signal exception : isYield, value
+        +resolve() String
+        -execute(stmt : Stmt) void
+        -eval(expr : Expr) Object
+        -binary(b : Binary) Object
+        -arithmetic(l, op, r) Object
+        -cast(obj, target) Object
+        -callFunction(call : Call) Object
+        -openTag(name, attributes) void
+        -emitBlockTag(tag : BlockTag) void
+        -escape(s : String) String
+    }
+
+    Transpiler --> Lexer : lex
+    Transpiler --> Parser : parse
+    Transpiler --> Resolver : resolve
+    Transpiler --> Token : LexList
+    Parser --> Token : tokens
+    Parser --> AST : builds
+    Resolver --> AST : executes
+    Resolver --> Token : VarType casts
+    Lexer --> Token : tokens + errors
+    Main --> Transpiler : CLI
+    Response ..> Transpiler : Response.shava(view, context)
+```
+
+**Annotations:** none — the view layer is plain Java.
+
+**Notable behavior:** the pipeline is `Transpiler.fromFile → CLexer.lex (all lex errors collected at once, line:col) → Parser.parse (throws on first syntax error) → Resolver.resolve (tree-walking interpreter that renders HTML)`. Templates receive **globals** seeded from Java (`Response.shava(view, context)`); attribute values and `yield` output are HTML-escaped; `yield` unwinds to the enclosing block tag via a `Signal` exception; for-loops desugar to while-loops at parse time. Known limitations: no lists or object access yet (scalar globals only), `to_int` casts only from double, attribute values must be strings, and scope is global apart from function parameters.

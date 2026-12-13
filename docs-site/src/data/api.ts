@@ -14,7 +14,7 @@ export interface Member {
 export interface ClassInfo {
   name: string;
   layer: LayerId;
-  kind: "class" | "interface" | "abstract class" | "utility" | "annotation";
+  kind: "class" | "interface" | "abstract class" | "utility" | "annotation" | "language guide";
   /** framework machinery; not part of the user-facing API */
   internal?: boolean;
   purpose: string;
@@ -430,51 +430,169 @@ NamingUtils.isSafeIdentifier("user; DROP"); // false`,
 ];
 
 /* ------------------------------------------------------------------ */
-/* V: the view layer (in development)                                 */
+/* V: the view layer                                                   */
 /* ------------------------------------------------------------------ */
 
 const V_CLASSES: ClassInfo[] = [
   {
-    name: "Lexer",
+    name: "Transpiler",
     layer: "V",
     kind: "class",
-    purpose: "Planned: scans the template source into tokens. Target syntax: C-style types and control flow.",
+    purpose: "The view pipeline entry point: source text -> Lexer -> Parser -> Resolver -> HTML string.",
+    fields: [
+      { sig: "MAX_FILE_SIZE_BYTES : long = 16 MiB", desc: "template size cap" },
+    ],
+    methods: [
+      { sig: "fromFile(path : Path)$ : Transpiler", desc: "load a .shava file" },
+      { sig: "fromFile(path : Path, globals : Map)$ : Transpiler", desc: "load with Java-side globals seeded into the template" },
+      { sig: "transpile()$ : String", desc: "run the pipeline (lex, parse, resolve) and return HTML" },
+      { sig: "write(path)$ : void", desc: "transpile and write to a file" },
+    ],
+    example: `// the framework bridge (Response.shava):
+Transpiler transpiler = Transpiler.fromFile(
+    Path.of("views", "welcome.shava"),
+    Map.of("users", 2, "posts", 3));
+return Response.html(transpiler.transpile());`,
+  },
+  {
+    name: "Main",
+    layer: "V",
+    kind: "utility",
+    purpose: "Command-line transpiler: each .shava argument becomes out/<name>.html.",
     fields: [],
     methods: [
-      { sig: "lex() : LexList", desc: "token stream + collected errors" },
+      { sig: "main(vararg files : String)$ : void", desc: "transpile files to HTML on disk" },
     ],
-    example: `// target template syntax (in development):
-int x = 5;
-str a = 'abcdefg';
-
-if (x.to_double() > 3.0) {
-    #h1(class: "title") { "Hello " ${"{name}"} }
-}`,
+    example: `java -cp framework/target/classes com.framework.view.Main page.shava
+# -> out/page.html`,
+  },
+  {
+    name: "Lexer",
+    layer: "V",
+    kind: "abstract class",
+    internal: true,
+    purpose: "Scanner base: collects tokens plus every lex error (line and column) before parsing starts.",
+    fields: [
+      { sig: "tokens / lexErrors : List", desc: "accumulated output" },
+    ],
+    methods: [
+      { sig: "lex() : LexList", desc: "abstract; the concrete scanner implements it" },
+      { sig: "lexNumber / lexString / lexIdentifier", desc: "protected scanning helpers" },
+      { sig: "addLexError(type, message)", desc: "records line and column" },
+    ],
+    example: `// keywords: if elif else for while return yield fn
+//           str int double bool void true false`,
+  },
+  {
+    name: "CLexer",
+    layer: "V",
+    kind: "class",
+    internal: true,
+    purpose: "The concrete scanner: C-style operators, single-quoted strings, // comments, # tags.",
+    fields: [],
+    methods: [
+      { sig: "lex() : LexList", desc: "tokenize the whole source" },
+    ],
+    example: `// strings are single-quoted: str s = 'yes';
+// operators: + += - -= * / ** ! && || == != > >= < <=`,
+  },
+  {
+    name: "Token",
+    layer: "V",
+    kind: "utility",
+    internal: true,
+    purpose: "Token model: TokenType, VarType (STRING/INT/DOUBLE/BOOL/VOID), LexError (line, col), LexList.",
+    fields: [
+      { sig: "Token record : type, lexeme, line", desc: "one token" },
+      { sig: "LexError record : error, message, line, col", desc: "all errors reported together" },
+    ],
+    methods: [],
+    example: `enum VarType { STRING, INT, DOUBLE, BOOL, VOID }`,
+  },
+  {
+    name: "AST",
+    layer: "V",
+    kind: "utility",
+    internal: true,
+    purpose: "Sealed syntax tree: expressions and statements, including the #tag nodes.",
+    fields: [
+      { sig: "Expr = Literal | Variable | Unary | Binary | Cast | Call", desc: "sealed interface" },
+      { sig: "Stmt = Declaration | FunctionDeclaration | Assignment | Block | If | While | Return | Yield | VoidTag | BlockTag | Call", desc: "sealed interface" },
+      { sig: "VoidTag / BlockTag record : name, attributes", desc: "HTML elements (#br vs #div { })" },
+    ],
+    methods: [],
+    example: `// for-loops are desugared into init + while at parse time
+// Call implements both Expr and Stmt`,
   },
   {
     name: "Parser",
     layer: "V",
     kind: "class",
-    purpose: "Planned: tokens -> AST. HTML elements parse as #tag(attributes) { children }.",
-    fields: [],
-    methods: [
-      { sig: "parse() : Compilation", desc: "the template tree + params header" },
+    internal: true,
+    purpose: "Recursive-descent parser with a full operator-precedence chain; throws on the first syntax error.",
+    fields: [
+      { sig: "VoidTags : Map", desc: "the 13 HTML void tags (#br, #img, ...)" },
     ],
-    example: `#h1(class: "title", id: "main") {
-    #span(class: "highlight") { "Hello " ${"{name}"} }
+    methods: [
+      { sig: "parse() : List<Stmt>", desc: "whole program; functions only at top level" },
+      { sig: "expression() : Expr", desc: "precedence: || && | & ! == comparisons + - * / unary ** casts" },
+      { sig: "tagStatement() : Stmt", desc: "#tag(attrs) { body } -> BlockTag or VoidTag" },
+      { sig: "forStatement() : Block", desc: "desugars to init + while" },
+    ],
+    example: `#h1(class: 'title') {
+    yield 'Hello ' + name.to_str();
 }`,
   },
   {
-    name: "Emitter",
+    name: "Resolver",
     layer: "V",
     kind: "class",
-    purpose: "Planned: AST + render context -> HTML, with interpolation escaped by default.",
-    fields: [],
-    methods: [
-      { sig: "renderPage(compilation, context : Map) : String", desc: "final HTML" },
+    internal: true,
+    purpose: "The interpreter: executes the AST and renders HTML. Globals seeded from Java; yield unwinds to the enclosing tag via a Signal.",
+    fields: [
+      { sig: "variables / functions : Map", desc: "template scope" },
+      { sig: "depth : int", desc: "indentation for nested tags" },
     ],
-    example: `// context = Map.of("name", "omar")
-// ->  <h1 class="title">Hello omar</h1>`,
+    methods: [
+      { sig: "resolve() : String", desc: "execute everything, return the HTML document" },
+      { sig: "eval(expr : Expr) : Object", desc: "literals, variables, operators, casts, calls" },
+      { sig: "callFunction(call : Call) : Object", desc: "param scopes saved and restored" },
+      { sig: "openTag(name, attributes)", desc: "attribute values are HTML-escaped" },
+    ],
+    example: `// globals come from Java:
+new Resolver(stmts, Map.of("users", 2));
+// template: yield users.to_str();  ->  2`,
+  },
+  {
+    name: "Language",
+    layer: "V",
+    kind: "language guide",
+    purpose: "The .shava template language: C-style logic where HTML elements are first-class statements and yield emits output.",
+    fields: [
+      { sig: "int x = 5; double y = 3.0; bool z = true; str a = 'abc';", desc: "typed declarations; strings are single-quoted" },
+      { sig: "int fn name(int p1, str p2) { ... }", desc: "functions, top level only; void fn for no return" },
+      { sig: "if (...) { } elif (...) { } else { }", desc: "conditionals" },
+      { sig: "for (int i = 0; i < 5; i += 1) { } / while (...) { }", desc: "loops" },
+      { sig: "#tag(class: 'x') { yield 'text'; }", desc: "HTML elements; void tags (#br, #img...) take no body" },
+      { sig: "x.to_str() / y.to_int() / n.to_double()", desc: "casts" },
+      { sig: "yield expression;", desc: "emit text into the enclosing tag (HTML-escaped)" },
+      { sig: "// comment", desc: "line comments" },
+      { sig: "operators", desc: "|| && | & ! == != > >= < <= + - * / ** (that precedence order)" },
+    ],
+    methods: [
+      { sig: "known limitation", desc: "no lists or object access yet: the feed page cannot iterate model data from a template (scalars only, e.g. counts)" },
+      { sig: "known limitation", desc: "to_int only casts from double; attribute values must be str; scope is global (only function params are restored after calls)" },
+    ],
+    example: `// demo/views/welcome.shava (excerpt): rendered live by the framework
+#div(class: "stats") {
+    #span(class: "stat") {
+        #b() { yield users.to_str(); }
+        yield ' users';
+    }
+    if (posts == 0) {
+        #p(class: "hint") { yield 'The feed is empty.'; }
+    }
+}`,
   },
 ];
 
@@ -499,8 +617,7 @@ export const LAYERS: Layer[] = [
     id: "V",
     name: "View layer",
     color: "#f5f467",
-    tagline: "A compiled template language with C-style logic, in development.",
-    inDevelopment: true,
+    tagline: "A compiled template language with C-style logic, executed by a tree-walking interpreter.",
     classes: V_CLASSES,
   },
 ];

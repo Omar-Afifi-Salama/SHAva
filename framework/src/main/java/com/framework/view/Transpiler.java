@@ -92,10 +92,8 @@ public final class Transpiler {
 
         LexList lexList = lexer.lex();
         if (!lexList.errors().isEmpty()) {
-            for (LexError error : lexList.errors()) {
-                System.out.println(error);
-            }
-            System.exit(1);
+            // throw (not System.exit) so the framework server survives a bad template
+            throw new IllegalStateException("Template lex errors: " + lexList.errors());
         }
 
         Parser parser = new Parser(lexList.tokens());

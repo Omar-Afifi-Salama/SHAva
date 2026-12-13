@@ -85,19 +85,19 @@ final class Resolver {
     private Object binary(Binary b) {
         TokenType op = b.operation();
         Object l = eval(b.left());
+        Object r;
 
-        if (op == TokenType.AND_AND) {
-            return (Boolean) l && (Boolean) eval(b.right());
+        if (op == TokenType.PLUS && l instanceof String) {
+            r = eval(b.right()); // string concat accepts any type: 'a' + 1 -> 'a1'
+        } else {
+            r = l.getClass().cast(eval(b.right())); // no mixed types
         }
 
-        if (op == TokenType.OR_OR) {
-            return (Boolean) l || (Boolean) eval(b.right());
-        }
-
-        Object r = l.getClass().cast(eval(b.right())); // no mixed types
         return switch (op) {
             case AND -> (Boolean) l & (Boolean) r;
             case OR -> (Boolean) l | (Boolean) r;
+            case AND_AND -> (Boolean) l && (Boolean) r;
+            case OR_OR -> (Boolean) l || (Boolean) r;
             case EQUAL_EQUAL -> l.equals(r);
             case NOT_EQUAL -> !l.equals(r);
             case GREATER -> ((Comparable<Object>) l).compareTo(r) > 0;
@@ -153,6 +153,10 @@ final class Resolver {
     private Object callFunction(Call c) {
         FunctionDeclaration function = functions.get(c.name());
 
+        if (function == null) {
+            throw new RuntimeException("Undefined function: " + c.name());
+        }
+
         List<Parameter> params = function.parameters();
         List<Object> args = new ArrayList<>(c.args().size());
 
@@ -173,6 +177,9 @@ final class Resolver {
         try {
             execute(function.body());
         } catch (Signal s) {
+            if (s.isYield) {
+                throw s; // yield belongs to the enclosing block tag, not the function
+            }
             value = s.value;
         }
 
@@ -256,8 +263,12 @@ final class Resolver {
     }
 
     String resolve() {
-        for (Stmt stmt : stmts) {
-            execute(stmt);
+        try {
+            for (Stmt stmt : stmts) {
+                execute(stmt);
+            }
+        } catch (Signal s) {
+            throw new RuntimeException("yield outside of a tag block", s);
         }
         html.append("\n</html>");
         return html.toString();
